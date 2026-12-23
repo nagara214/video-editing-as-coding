@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1015">
+  <meta name="description" content="Video Editing is a Coding Problem: Editing Videos via 3D Scene Programs. Reconstruct a video into an executable 3D scene program, edit it with code, and render the edited video.">
+  <title>Video Editing is a Coding Problem: Editing Videos via 3D Scene Programs</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1015'/%3E%3Cpath d='M16 24 L8 32 L16 40' fill='none' stroke='%2365ceff' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M48 24 L56 32 L48 40' fill='none' stroke='%23c29aff' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M22 25 L32 19 L42 25 L42 39 L32 45 L22 39 Z M22 25 L32 31 L42 25 M32 31 L32 45' fill='none' stroke='%23e4f6ff' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preload" href="assets/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css?v=jw4">
+  <script defer src="data.js?v=jw4"></script>
+  <script defer src="app.js?v=jw4"></script>
+</head>
+<body>
+  <a class="skip" href="#demo">Skip to demo</a>
+  <header class="site-head">
+    <div class="bound mast">
+      <a class="brand" href="#top">Video Editing as <span>Coding</span></a>
+      <nav aria-label="Page navigation">
+        <a href="#demo">Demo</a>
+        <a href="#applications">Applications</a>
+        <a href="#comparisons">Comparisons</a>
+        <a href="#more-results">More Results</a>
+        <a href="#method">Method</a>
+        <a href="#results">Results</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="cover" aria-labelledby="title">
+      <div class="bound hero-bound">
+        <h1 id="title">
+          <span class="wordmark">Video Editing is a <span>Coding Problem</span></span>
+          <span class="sr-only">: </span>
+          <small>Editing Videos via 3D Scene Programs</small>
+        </h1>
+        <div class="credits">
+          <p class="authors">
+            <span><a href="https://zhengxuanwei.top/" target="_blank" rel="noopener noreferrer">Zhengxuan Wei</a><sup>1</sup></span>,
+            <span><a href="https://judgementh.github.io/" target="_blank" rel="noopener noreferrer">Hanzhuo Huang</a><sup>2,‡</sup></span>,
+            <span><a href="https://crayon-shinchan.github.io/xinghui99.github.io/" target="_blank" rel="noopener noreferrer">Xinghui Li</a><sup>3</sup></span>,
+            <span><a href="https://guoxu1233.github.io/homepage/" target="_blank" rel="noopener noreferrer">Xu Guo</a><sup>3</sup></span>,
+            <span><a href="https://xbxsxp9.github.io/" target="_blank" rel="noopener noreferrer">Xunzhi Xiang</a><sup>1</sup></span>,
+            <span>Zixuan Duan<sup>1</sup></span>,
+            <span>Yucheng Wang<sup>4</sup></span>,
+            <span><a href="https://fanq15.github.io/" target="_blank" rel="noopener noreferrer">Qi Fan</a><sup>1,†</sup></span>
+          </p>
+          <p class="affiliations">
+            <span><sup>1</sup> Nanjing University</span>
+            <span><sup>2</sup> ShanghaiTech University</span>
+            <span><sup>3</sup> Tsinghua University</span>
+            <span><sup>4</sup> The Hong Kong University of Science and Technology</span>
+          </p>
+          <p class="roles">‡ Project lead &nbsp; † Corresponding author</p>
+        </div>
+        <div class="actions" role="group" aria-label="Project resources">
+          <span class="resource">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+            Code <small>Coming soon</small>
+          </span>
+          <span class="resource">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.8423 0a1.0037 1.0037 0 0 0-.922.6078c-.1536.3687-.0438.6275.2938 1.1113l6.9185 8.3597-1.0223 1.1058a1.0393 1.0393 0 0 0 .003 1.4229l1.2292 1.3135-5.4391 6.4444c-.2803.299-.4538.823-.2971 1.1986a1.0253 1.0253 0 0 0 .9585.635.9133.9133 0 0 0 .6891-.3405l5.783-6.126 7.4902 8.0051a.8527.8527 0 0 0 .6835.2597.9575.9575 0 0 0 .8777-.6138c.1577-.377-.017-.7502-.306-1.1407l-7.0518-8.3418 1.0632-1.13a.9626.9626 0 0 0 .0089-1.3165L4.6336.4639s-.3733-.4535-.768-.463zm0 .272h.0166c.2179.0052.4874.2715.5644.3639l.005.006.0052.0055 10.169 10.9905a.6915.6915 0 0 1-.0072.945l-1.0666 1.133-1.4982-1.7724-8.5994-10.39c-.3286-.472-.352-.6183-.2592-.841a.7307.7307 0 0 1 .6704-.4401Zm14.341 1.5701a.877.877 0 0 0-.6554.2418l-5.6962 6.1584 1.6944 1.8319 5.3089-6.5138c.3251-.4335.479-.6603.3247-1.0292a1.1205 1.1205 0 0 0-.9763-.689zm-7.6557 12.2823 1.3186 1.4135-5.7864 6.1295a.6494.6494 0 0 1-.4959.26.7516.7516 0 0 1-.706-.4669c-.1119-.2682.0359-.6864.2442-.9083l.0051-.0055.0047-.0055z"/></svg>
+            Paper <small>Coming soon</small>
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <section class="bound film" id="demo" aria-label="Project demo">
+      <video id="demo-video" aria-label="Video Editing is a Coding Problem flagship demonstration" controls playsinline preload="metadata" poster="assets/images/demo_poster.jpg" src="assets/videos/demo_hero.mp4"></video>
+      <div class="film-bar">
+        <p class="film-note">Reconstruct a video into an executable 3D scene program, edit it with code, and render the edited result.</p>
+        <label class="playback-speed" hidden>
+          Speed
+          <select data-playback-speed>
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="1.5">1.5×</option>
+            <option value="2">2×</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <section class="bound applications" id="applications" aria-labelledby="applications-title">
+      <div class="section-intro">
+        <h2 id="applications-title">Applications</h2>
+        <p>Editing videos through executable 3D scene programs extends directly to downstream domains, from robotics demonstration synthesis to multi-camera film post-production.</p>
+      </div>
+      <div class="applications-grid">
+        <article class="app-card">
+          <div class="app-head">
+            <h3>Embodied AI Data Synthesis</h3>
+            <span class="app-meta">Exo &amp; Ego Views</span>
+          </div>
+          <video class="app-video" controls playsinline preload="metadata" poster="assets/images/app_embodied_poster.jpg?v=2" src="assets/videos/app_embodied.mp4" aria-label="Embodied AI data synthesis demo"></video>
+          <p class="app-desc">Transforms a human manipulation video into paired third-person (Exo) and first-person (Ego) humanoid robot trajectories with grasp-consistent 3D scene programs.</p>
+        </article>
+        <article class="app-card">
+          <div class="app-head">
+            <h3>Film Editing &amp; Post-Production</h3>
+            <span class="app-meta">Audio Included</span>
+          </div>
+          <video class="app-video" controls playsinline preload="metadata" poster="assets/images/app_film_poster.jpg?v=2" src="assets/videos/app_film_edit.mp4?v=vol2" aria-label="Film editing and post-production demo"></video>
+          <p class="app-desc">Directs multi-camera cuts, virtual rigs, character styling, and synchronized props from a single fixed-camera movie shot through iterative 3D code edits.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="bound gallery" id="comparisons" aria-labelledby="comparisons-title">
+      <div class="section-intro">
+        <h2 id="comparisons-title">Qualitative comparisons</h2>
+        <p>Select a clip to compare our method against video editing baselines. Drag the vertical divider on <strong>Source</strong> and <strong>Ours</strong> to inspect the reconstructed and edited 3D white-models.</p>
+      </div>
+      <section class="scene-group" id="compare-group" aria-label="Comparison examples">
+        <div class="scene-group-heading">
+          <h3>Select a clip</h3>
+          <div class="scene-scroll" hidden>
+            <button type="button" data-scroll="-1" aria-label="Scroll clips left" aria-controls="compare-scenes">‹</button>
+            <button type="button" data-scroll="1" aria-label="Scroll clips right" aria-controls="compare-scenes">›</button>
+          </div>
+        </div>
+        <div class="scene-strip" id="compare-scenes"></div>
+        <div class="comparison-panel" id="compare-panel" hidden>
+          <div class="comparison-toolbar">
+            <div class="scene-heading">
+              <h4 class="selected-scene" aria-live="polite"></h4>
+              <p class="selected-prompt"></p>
+            </div>
+            <div class="player-actions">
+              <button type="button" data-play-views><i class="play-icon" aria-hidden="true"></i>Play together</button>
+              <button type="button" data-pause-views>Pause all</button>
+              <label class="playback-speed" hidden>
+                Speed
+                <select data-playback-speed>
+                  <option value="0.5">0.5×</option>
+                  <option value="1" selected>1×</option>
+                  <option value="1.5">1.5×</option>
+                  <option value="2">2×</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <div class="scrub-bar">
+            <span class="scrub-hint">Drag vertical line to inspect 3D white-model</span>
+            <div class="scrub-track">
+              <input type="range" min="0" max="1000" value="0" step="1" data-scrubber aria-label="Seek synchronized videos">
+              <span class="scrub-time" data-time>0.0s / 0.0s</span>
+            </div>
+          </div>
+          <div class="models"></div>
+        </div>
+      </section>
+    </section>
+
+    <section class="bound gallery" id="more-results" aria-labelledby="more-results-title">
+      <div class="section-intro">
+        <h2 id="more-results-title">More visual results</h2>
+        <p>Additional edits spanning scene restyling, object insertion, camera motion, multi-object choreography, and physical dynamics. Drag each divider to reveal the 3D scene program underneath.</p>
+      </div>
+      <section class="scene-group" id="more-group" aria-label="More visual examples">
+        <div class="scene-group-heading">
+          <h3>Select a clip</h3>
+          <div class="scene-scroll" hidden>
+            <button type="button" data-scroll="-1" aria-label="Scroll clips left" aria-controls="more-scenes">‹</button>
+            <button type="button" data-scroll="1" aria-label="Scroll clips right" aria-controls="more-scenes">›</button>
+          </div>
+        </div>
+        <div class="scene-strip" id="more-scenes"></div>
+        <div class="comparison-panel" id="more-panel" hidden>
+          <div class="comparison-toolbar">
+            <div class="scene-heading">
+              <h4 class="selected-scene" aria-live="polite"></h4>
+              <p class="selected-prompt"></p>
+            </div>
+            <div class="player-actions">
+              <button type="button" data-play-views><i class="play-icon" aria-hidden="true"></i>Play together</button>
+              <button type="button" data-pause-views>Pause all</button>
+              <label class="playback-speed" hidden>
+                Speed
+                <select data-playback-speed>
+                  <option value="0.5">0.5×</option>
+                  <option value="1" selected>1×</option>
+                  <option value="1.5">1.5×</option>
+                  <option value="2">2×</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <div class="scrub-bar">
+            <span class="scrub-hint">Drag vertical line to inspect 3D white-model</span>
+            <div class="scrub-track">
+              <input type="range" min="0" max="1000" value="0" step="1" data-scrubber aria-label="Seek synchronized videos">
+              <span class="scrub-time" data-time>0.0s / 0.0s</span>
+            </div>
+          </div>
+          <div class="models"></div>
+        </div>
+      </section>
+    </section>
+
+    <section class="bound method" id="method" aria-labelledby="method-title">
+      <div class="section-intro">
+        <h2 id="method-title">Method</h2>
+        <p>A reconstruction agent first lifts the source video into a reusable executable 3D scene program. Driven by the editing instruction, a general coding agent iteratively repairs and edits the 3D scene code and updates frame zero in an inner loop, then calls a frozen structure-conditioned video renderer and inspects comparison grids to debug errors in an outer loop.</p>
+      </div>
+      <figure>
+        <div class="mechanism">
+          <img src="assets/images/method-pipeline.png?v=hq3400" width="3400" height="1317" loading="lazy" alt="Framework overview: Executable Scene Lifting, Coding Agent Inner Loop for 3D scene code and first-frame editing, Neural Video Rendering, and Outer-Loop Visual Debugging.">
+        </div>
+        <figcaption><a href="assets/images/method-pipeline.png?v=hq3400" target="_blank" rel="noopener noreferrer">Enlarge diagram <span aria-hidden="true">↗</span></a></figcaption>
+      </figure>
+    </section>
+
+    <section class="bound results" id="results" aria-labelledby="results-title">
+      <div class="section-intro">
+        <h2 id="results-title">Quantitative results</h2>
+        <p>A single frozen coding framework evaluated across 1,067 videos on four public benchmarks covering general, compositional, reasoning-intensive, and rigid-body physics editing.</p>
+      </div>
+
+      <div class="bench-summary" role="tablist" aria-label="Select benchmark table">
+        <button type="button" class="bench-tab" role="tab" aria-selected="true" aria-controls="panel-ivebench" data-bench="ivebench">
+          <span class="bench-name">IVEBench-Short</span>
+          <span class="bench-metric"><strong>76.9</strong> Total</span>
+          <span class="bench-sub">+5.4 over I2VT-14B (394 clips)</span>
+        </button>
+        <button type="button" class="bench-tab" role="tab" aria-selected="false" aria-controls="panel-covebench" data-bench="covebench">
+          <span class="bench-name">CoVEBench</span>
+          <span class="bench-metric"><strong>83.9</strong> UAS</span>
+          <span class="bench-sub">Rank 2.00, 95.7 IFS (237 clips)</span>
+        </button>
+        <button type="button" class="bench-tab" role="tab" aria-selected="false" aria-controls="panel-thinkv2v" data-bench="thinkv2v">
+          <span class="bench-name">ThinkV2V-Bench</span>
+          <span class="bench-metric"><strong>3.17</strong> Overall</span>
+          <span class="bench-sub">+0.56 over ThinkV2V (307 clips)</span>
+        </button>
+        <button type="button" class="bench-tab" role="tab" aria-selected="false" aria-controls="panel-pcve" data-bench="pcve">
+          <span class="bench-name">PCVE-RigidBench</span>
+          <span class="bench-metric"><strong>0.439</strong> PES</span>
+          <span class="bench-sub">184.5 FVD (129 clips)</span>
+        </button>
+      </div>
+
+      <div class="results-card">
+        <!-- IVEBench-Short -->
+        <div class="bench-panel" id="panel-ivebench" role="tabpanel">
+          <div class="bench-panel-head">
+            <h3>IVEBench-Short <span class="bench-scope">General Video Editing (394 clips)</span></h3>
+            <span class="bench-legend"><strong>Bold</strong> best, <u>underline</u> second-best</span>
+          </div>
+          <div class="table-scroll">
+            <table class="metrics-table">
+              <thead>
+                <tr>
+                  <th>Method</th>
+                  <th class="num">VQ ↑</th>
+                  <th class="num">IC ↑</th>
+                  <th class="num">VF ↑</th>
+                  <th class="num">Total ↑</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>VideoCoF</td><td class="num">71.4</td><td class="num">25.5</td><td class="num">61.6</td><td class="num">52.9</td></tr>
+                <tr><td>AnyV2V</td><td class="num">72.7</td><td class="num">41.7</td><td class="num">58.6</td><td class="num">57.7</td></tr>
+                <tr><td>Omni-Video</td><td class="num">78.2</td><td class="num">43.6</td><td class="num">54.1</td><td class="num">58.7</td></tr>
+                <tr><td>ICVE</td><td class="num">71.3</td><td class="num">45.4</td><td class="num">64.4</td><td class="num">60.3</td></tr>
+                <tr><td>VACE</td><td class="num">79.8</td><td class="num">25.4</td><td class="num"><u>82.6</u></td><td class="num">62.6</td></tr>
+                <tr><td>Lucy-Edit-Dev</td><td class="num"><strong>82.1</strong></td><td class="num">33.9</td><td class="num">74.6</td><td class="num">63.5</td></tr>
+                <tr><td>InsV2V</td><td class="num">79.6</td><td class="num">38.6</td><td class="num">81.9</td><td class="num">66.7</td></tr>
+                <tr><td>Ditto</td><td class="num">78.1</td><td class="num">49.1</td><td class="num">73.0</td><td class="num">66.8</td></tr>
+                <tr><td>AVE</td><td class="num"><strong>82.1</strong></td><td class="num">49.7</td><td class="num">80.0</td><td class="num">70.6</td></tr>
+                <tr><td>Bernini-R-14B</td><td class="num">78.7</td><td class="num">53.7</td><td class="num">80.3</td><td class="num">71.0</td></tr>
+                <tr><td>I2VT-14B</td><td class="num">78.4</td><td class="num"><u>56.0</u></td><td class="num">80.3</td><td class="num"><u>71.5</u></td></tr>
+                <tr class="row-ours"><td>Ours</td><td class="num"><u>81.6</u></td><td class="num"><strong>66.1</strong></td><td class="num"><strong>82.9</strong></td><td class="num"><strong>76.9</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="bench-note">Evaluated on all 394 short clips of IVEBench across Video Quality (VQ), Instruction Compliance (IC), Video Fidelity (VF), and overall Total score.</p>
+        </div>
+
+        <!-- CoVEBench -->
+        <div class="bench-panel" id="panel-covebench" role="tabpanel" hidden>
+          <div class="bench-panel-head">
+            <h3>CoVEBench <span class="bench-scope">Compositional Multi-Instruction Editing (237 clips)</span></h3>
+            <span class="bench-legend"><strong>Bold</strong> best, <u>underline</u> second-best</span>
+          </div>
+          <div class="table-scroll">
+            <table class="metrics-table">
+              <thead>
+                <tr>
+                  <th>Method</th>
+                  <th>LLM Agent</th>
+                  <th class="num">UAS ↑</th>
+                  <th class="num">IFS ↑</th>
+                  <th class="num">VRS ↑</th>
+                  <th class="num">SEM ↑</th>
+                  <th class="num">VQR ↑</th>
+                  <th class="num">Avg. Rank ↓</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="row-group"><td colspan="8">Open-Source Pixel Editors</td></tr>
+                <tr><td>VACE</td><td class="muted">–</td><td class="num">9.7</td><td class="num">22.9</td><td class="num">41.4</td><td class="num">81.7</td><td class="num">3.72</td><td class="num">12.33</td></tr>
+                <tr><td>InsV2V</td><td class="muted">–</td><td class="num">14.6</td><td class="num">37.2</td><td class="num">47.4</td><td class="num">77.9</td><td class="num">3.31</td><td class="num">14.00</td></tr>
+                <tr><td>ReCo</td><td class="muted">–</td><td class="num">24.4</td><td class="num">54.2</td><td class="num">47.4</td><td class="num">70.0</td><td class="num">3.15</td><td class="num">15.00</td></tr>
+                <tr><td>ICVE</td><td class="muted">–</td><td class="num">25.8</td><td class="num">53.1</td><td class="num">54.0</td><td class="num">71.0</td><td class="num">3.28</td><td class="num">14.00</td></tr>
+                <tr><td>Lucy-Edit</td><td class="muted">–</td><td class="num">26.0</td><td class="num">50.9</td><td class="num">58.7</td><td class="num">86.1</td><td class="num">3.69</td><td class="num">10.67</td></tr>
+                <tr><td>Ditto</td><td class="muted">–</td><td class="num">26.5</td><td class="num">49.5</td><td class="num">60.7</td><td class="num">58.0</td><td class="num">3.92</td><td class="num">12.00</td></tr>
+                <tr><td>Kiwi-Edit</td><td class="muted">–</td><td class="num">29.0</td><td class="num">53.9</td><td class="num">56.1</td><td class="num">79.5</td><td class="num">3.67</td><td class="num">11.33</td></tr>
+                <tr><td>OmniWeaving</td><td class="muted">–</td><td class="num">30.1</td><td class="num">57.2</td><td class="num">61.8</td><td class="num">85.1</td><td class="num">3.66</td><td class="num">10.67</td></tr>
+                <tr><td>Bernini</td><td class="muted">–</td><td class="num">65.3</td><td class="num">82.8</td><td class="num">80.6</td><td class="num">89.3</td><td class="num">4.05</td><td class="num">6.00</td></tr>
+                <tr class="row-group"><td colspan="8">Commercial Pixel Editors</td></tr>
+                <tr><td>Kling 3.0 Omni</td><td class="muted">–</td><td class="num">53.3</td><td class="num">75.0</td><td class="num">73.7</td><td class="num"><strong>95.7</strong></td><td class="num">4.22</td><td class="num">4.67</td></tr>
+                <tr><td>HappyHorse 1.0</td><td class="muted">–</td><td class="num">55.2</td><td class="num">76.5</td><td class="num">84.5</td><td class="num">92.7</td><td class="num">4.39</td><td class="num">4.67</td></tr>
+                <tr><td>Wan2.7</td><td class="muted">–</td><td class="num">56.9</td><td class="num">82.0</td><td class="num">80.0</td><td class="num">87.9</td><td class="num"><u>4.41</u></td><td class="num">5.33</td></tr>
+                <tr><td>Seedance 2.0</td><td class="muted">–</td><td class="num">59.6</td><td class="num">77.9</td><td class="num">78.5</td><td class="num"><u>95.1</u></td><td class="num">4.21</td><td class="num">4.33</td></tr>
+                <tr><td>MiniMax H3</td><td class="muted">–</td><td class="num">62.0</td><td class="num">78.7</td><td class="num">81.0</td><td class="num">91.4</td><td class="num">4.11</td><td class="num">5.67</td></tr>
+                <tr class="row-group"><td colspan="8">Agent-Driven Structured Editors</td></tr>
+                <tr><td>Causal Dioramas</td><td>Claude Opus 5.5</td><td class="num"><u>79.8</u></td><td class="num"><u>91.7</u></td><td class="num"><strong>90.1</strong></td><td class="num">93.5</td><td class="num">4.23</td><td class="num"><u>3.00</u></td></tr>
+                <tr class="row-ours"><td>Ours</td><td>DeepSeek-V4.1-Flash</td><td class="num"><strong>83.9</strong></td><td class="num"><strong>95.7</strong></td><td class="num"><u>89.5</u></td><td class="num">92.7</td><td class="num"><strong>4.45</strong></td><td class="num"><strong>2.00</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="bench-note">Avg. Rank averages the ranks across the three primary CoVEBench metrics (UAS, SEM, and VQR).</p>
+        </div>
+
+        <!-- ThinkV2V-Bench -->
+        <div class="bench-panel" id="panel-thinkv2v" role="tabpanel" hidden>
+          <div class="bench-panel-head">
+            <h3>ThinkV2V-Bench <span class="bench-scope">Reasoning-Intensive Editing (307 clips)</span></h3>
+            <span class="bench-legend"><strong>Bold</strong> best, <u>underline</u> second-best</span>
+          </div>
+          <div class="table-scroll">
+            <table class="metrics-table">
+              <thead>
+                <tr>
+                  <th>Method</th>
+                  <th class="num">Global Style ↑</th>
+                  <th class="num">Bg. Change ↑</th>
+                  <th class="num">Local Change ↑</th>
+                  <th class="num">Local Remove ↑</th>
+                  <th class="num">Local Add ↑</th>
+                  <th class="num">Overall ↑</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Omni-Video</td><td class="num">2.48</td><td class="num">1.18</td><td class="num">1.25</td><td class="num">1.56</td><td class="num">1.23</td><td class="num">1.52</td></tr>
+                <tr><td>InsViE</td><td class="num">2.90</td><td class="num">1.18</td><td class="num">1.46</td><td class="num">1.38</td><td class="num">1.29</td><td class="num">1.63</td></tr>
+                <tr><td>VACE</td><td class="num">1.77</td><td class="num">1.91</td><td class="num">1.95</td><td class="num">2.07</td><td class="num">1.48</td><td class="num">1.83</td></tr>
+                <tr><td>Ditto</td><td class="num"><strong>3.83</strong></td><td class="num">1.36</td><td class="num">1.97</td><td class="num">1.39</td><td class="num">1.57</td><td class="num">2.01</td></tr>
+                <tr><td>OpenVE-Edit</td><td class="num">3.06</td><td class="num">2.05</td><td class="num">2.06</td><td class="num">1.32</td><td class="num">1.90</td><td class="num">2.08</td></tr>
+                <tr><td>ReCo</td><td class="num">2.58</td><td class="num">1.60</td><td class="num">2.03</td><td class="num"><u>2.71</u></td><td class="num"><u>2.42</u></td><td class="num">2.27</td></tr>
+                <tr><td>Lucy-Edit</td><td class="num">2.84</td><td class="num">2.01</td><td class="num"><u>3.12</u></td><td class="num">1.87</td><td class="num">2.39</td><td class="num">2.46</td></tr>
+                <tr><td>ICVE</td><td class="num">2.90</td><td class="num">1.99</td><td class="num">2.98</td><td class="num">2.23</td><td class="num">2.36</td><td class="num">2.52</td></tr>
+                <tr><td>ThinkV2V</td><td class="num"><u>3.74</u></td><td class="num"><u>2.39</u></td><td class="num">2.89</td><td class="num">2.03</td><td class="num">2.02</td><td class="num"><u>2.61</u></td></tr>
+                <tr class="row-ours"><td>Ours<sup>†</sup></td><td class="num">3.32</td><td class="num"><strong>2.81</strong></td><td class="num"><strong>3.23</strong></td><td class="num"><strong>3.29</strong></td><td class="num"><strong>3.19</strong></td><td class="num"><strong>3.17</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="bench-note"><sup>†</sup> Evaluated with the exact official prompt and parser using Gemini-3.1-Pro-Preview (a stricter judge than the deprecated Gemini-2.5-Pro-Preview used for published baselines).</p>
+        </div>
+
+        <!-- PCVE-RigidBench -->
+        <div class="bench-panel" id="panel-pcve" role="tabpanel" hidden>
+          <div class="bench-panel-head">
+            <h3>PCVE-RigidBench <span class="bench-scope">Rigid-Body Physics Editing (129 clips)</span></h3>
+            <span class="bench-legend"><strong>Bold</strong> best, <u>underline</u> second-best among general-purpose editors</span>
+          </div>
+          <div class="table-scroll">
+            <table class="metrics-table">
+              <thead>
+                <tr>
+                  <th>Method</th>
+                  <th class="num">PES ↑</th>
+                  <th class="num">TE ↓</th>
+                  <th class="num">Mask IoU ↑</th>
+                  <th class="num">FVD ↓</th>
+                  <th class="num">PSNR ↑</th>
+                  <th class="num">SSIM ↑</th>
+                  <th class="num">LPIPS ↓</th>
+                  <th class="num">CLIP ↑</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="row-muted"><td>No edit (reference)</td><td class="num">0.000</td><td class="num">143.13</td><td class="num">0.289</td><td class="num">249.68</td><td class="num">31.23</td><td class="num">0.974</td><td class="num">0.036</td><td class="num">0.957</td></tr>
+                <tr class="row-group"><td colspan="9">Task-Specific Physical Editor</td></tr>
+                <tr><td>VideoPhysEdit</td><td class="num">0.492</td><td class="num">55.57</td><td class="num">0.480</td><td class="num">204.92</td><td class="num">28.38</td><td class="num">0.925</td><td class="num">0.098</td><td class="num">0.929</td></tr>
+                <tr class="row-group"><td colspan="9">General-Purpose Video Editors</td></tr>
+                <tr><td>VACE</td><td class="num"><u>−0.042</u></td><td class="num">146.26</td><td class="num"><u>0.273</u></td><td class="num">1184.37</td><td class="num">14.06</td><td class="num">0.728</td><td class="num">0.447</td><td class="num">0.795</td></tr>
+                <tr><td>Ditto</td><td class="num">−0.120</td><td class="num">149.94</td><td class="num">0.264</td><td class="num">551.14</td><td class="num">22.07</td><td class="num">0.812</td><td class="num">0.206</td><td class="num">0.850</td></tr>
+                <tr><td>MiniMax H3</td><td class="num">−0.096</td><td class="num">152.00</td><td class="num">0.250</td><td class="num"><u>246.45</u></td><td class="num">24.87</td><td class="num"><u>0.870</u></td><td class="num">0.127</td><td class="num">0.906</td></tr>
+                <tr><td>Seedance 2.5</td><td class="num">−0.087</td><td class="num"><u>144.99</u></td><td class="num">0.231</td><td class="num">246.67</td><td class="num"><strong>28.85</strong></td><td class="num"><strong>0.928</strong></td><td class="num"><strong>0.080</strong></td><td class="num"><strong>0.932</strong></td></tr>
+                <tr class="row-ours"><td>Ours</td><td class="num"><strong>0.439</strong></td><td class="num"><strong>67.92</strong></td><td class="num"><strong>0.428</strong></td><td class="num"><strong>184.52</strong></td><td class="num"><u>25.26</u></td><td class="num">0.833</td><td class="num"><u>0.120</u></td><td class="num"><u>0.928</u></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="bench-note">While general pixel editors remain near or below the unedited baseline on physical accuracy (PES ≤ 0), our general-purpose coding framework achieves strong counterfactual rigid-body accuracy and the best FVD.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bound">
+    <a class="brand" href="#top">Video Editing as <span>Coding</span></a>
+    <a href="#top">Back to top ↑</a>
+  </footer>
+</body>
+</html>
