@@ -112,22 +112,6 @@ window.COMPARE_CASES = [
     }
   },
   {
-    id: "short_0072",
-    title: "Two Silverback Gorillas",
-    prompt: "Change the number of gorillas to 2.",
-    thumb: "assets/videos/compare/short_0072/thumb.jpg",
-    videos: {
-      source: "assets/videos/compare/short_0072/source.mp4",
-      recon_wm: "assets/videos/compare/short_0072/recon_wm.mp4",
-      ours: "assets/videos/compare/short_0072/ours.mp4",
-      edited_wm: "assets/videos/compare/short_0072/edited_wm.mp4",
-      thinkv2v: "assets/videos/compare/short_0072/thinkv2v.mp4",
-      bernini: "assets/videos/compare/short_0072/bernini.mp4",
-      i2vt: "assets/videos/compare/short_0072/i2vt.mp4",
-      h3: "assets/videos/compare/short_0072/h3.mp4"
-    }
-  },
-  {
     id: "cb_0555",
     title: "Tourists to Lone Walker",
     prompt: "Replace the group of tourists with a single man wearing a gray polo shirt. Add a small, weathered wooden bench along the left stone wall. Change the motion so the man walks slowly toward the dark entrance. Maintain the ancient stone corridor/monument entrance, daylight lighting, and camera view unchanged.",
@@ -175,30 +159,6 @@ window.MORE_CASES = [
     }
   },
   {
-    id: "tv_0130",
-    title: "Sports Car in Pit Lane",
-    prompt: "Replace the environment behind the German performance car with the service lane of a motor circuit, featuring team staff moving around, banners waving, and shifting shadows created by the sun.",
-    thumb: "assets/videos/more/tv_0130/thumb.jpg",
-    videos: {
-      source: "assets/videos/more/tv_0130/source.mp4",
-      recon_wm: "assets/videos/more/tv_0130/recon_wm.mp4",
-      ours: "assets/videos/more/tv_0130/ours.mp4",
-      edited_wm: "assets/videos/more/tv_0130/edited_wm.mp4"
-    }
-  },
-  {
-    id: "tv_0284",
-    title: "Campfire Metal Kettle",
-    prompt: "On the left edge of the round metal basin holding the fire, add a metallic container used for boiling water, making its surface reflect the flickering light from the flames and keeping it fixed to the basin.",
-    thumb: "assets/videos/more/tv_0284/thumb.jpg",
-    videos: {
-      source: "assets/videos/more/tv_0284/source.mp4",
-      recon_wm: "assets/videos/more/tv_0284/recon_wm.mp4",
-      ours: "assets/videos/more/tv_0284/ours.mp4",
-      edited_wm: "assets/videos/more/tv_0284/edited_wm.mp4"
-    }
-  },
-  {
     id: "tv_0259",
     title: "Snowman with Flowing Scarf",
     prompt: "Place an animated figure, traditionally built from large rolled balls of snow, on the snowy ground next to the path of indentations. This figure should have the long cloth accessory around its neck gently moving, and the dark shape it casts on the ground should shift with the light.",
@@ -232,18 +192,6 @@ window.MORE_CASES = [
       recon_wm: "assets/videos/more/cb_0549/recon_wm.mp4",
       ours: "assets/videos/more/cb_0549/ours.mp4",
       edited_wm: "assets/videos/more/cb_0549/edited_wm.mp4"
-    }
-  },
-  {
-    id: "cb_0004",
-    title: "Mango Cubes & Black Spoon",
-    prompt: "Change the starting contents of the bowl to include strawberries already mixed in the yogurt. Replace the action of sliding sliced strawberries with a knife with the person adding mango cubes to the bowl. Swap the metal knife for the black spoon, placing the knife resting on the table to the right.",
-    thumb: "assets/videos/more/cb_0004/thumb.jpg",
-    videos: {
-      source: "assets/videos/more/cb_0004/source.mp4",
-      recon_wm: "assets/videos/more/cb_0004/recon_wm.mp4",
-      ours: "assets/videos/more/cb_0004/ours.mp4",
-      edited_wm: "assets/videos/more/cb_0004/edited_wm.mp4"
     }
   },
   {
@@ -292,18 +240,6 @@ window.MORE_CASES = [
       recon_wm: "assets/videos/more/short_0363/recon_wm.mp4",
       ours: "assets/videos/more/short_0363/ours.mp4",
       edited_wm: "assets/videos/more/short_0363/edited_wm.mp4"
-    }
-  },
-  {
-    id: "short_0042",
-    title: "Couple & Horse Start Riding",
-    prompt: "Make the man, woman, and horse start moving forward together as if beginning the ride.",
-    thumb: "assets/videos/more/short_0042/thumb.jpg",
-    videos: {
-      source: "assets/videos/more/short_0042/source.mp4",
-      recon_wm: "assets/videos/more/short_0042/recon_wm.mp4",
-      ours: "assets/videos/more/short_0042/ours.mp4",
-      edited_wm: "assets/videos/more/short_0042/edited_wm.mp4"
     }
   }
 ];
