@@ -18,6 +18,7 @@ from typing import Any
 from vecode import __version__
 from vecode.blender.render_blend import inspect_blend, render_blend_to_mp4
 from vecode.config import load_config
+from vecode.export_pack import build_export_pack
 from vecode.image_editors import IMAGE_BACKENDS, edit_first_frame
 from vecode.renderers import VIDEO_BACKENDS, invoke_render_video
 from vecode.report import generate_report
@@ -103,6 +104,17 @@ MCP_TOOLS: list[dict[str, Any]] = [
             "required": ["run_dir"],
         },
     },
+    {
+        "name": "export_pack",
+        "description": "Export a zero-API Web-UI handoff bundle (edited_whitemodel.mp4 + first_frame.png + prompt_ready.txt) for Hailuo H3, Seedance 2.5, Kling 4, or HappyWan.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "run_dir": {"type": "string"},
+            },
+            "required": ["run_dir"],
+        },
+    },
 ]
 
 
@@ -167,6 +179,9 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name == "build_report":
         out_p = generate_report(args["run_dir"], out_html=args.get("out_html") or None)
         return {"ok": True, "report_html": str(out_p)}
+
+    if name == "export_pack":
+        return build_export_pack(args["run_dir"])
 
     raise ValueError(f"Unknown tool: {name}")
 

@@ -14,6 +14,7 @@ from vecode.image_editors.local_qwen21 import run_qwen_image_21
 
 IMAGE_BACKENDS = (
     "native",
+    "manual",
     "minimax-h3-image",
     "minimax_h3_image",  # legacy alias
     "qwen-image-2.1",
@@ -53,8 +54,21 @@ def edit_first_frame(
         raise RuntimeError(
             "Image backend is set to `native`: use your host agent's built-in image editing/generation tool "
             "directly to produce `edited_first.png` (from `orig_first.png` + any `--refs`), or pass an explicit "
-            "CLI backend (`--backend minimax-h3-image | qwen-image-2.1 | h3-image-api | gemini-image-api | openai-image-api`)."
+            "CLI backend (`--backend minimax-h3-image | qwen-image-2.1 | flux2 | h3-image-api | seedream-api | openai-image-api`)."
         )
+    if norm == "manual":
+        prompt_out = out.parent / "export_pack" / "first_frame_prompt.txt"
+        prompt_out.parent.mkdir(parents=True, exist_ok=True)
+        prompt_out.write_text(
+            "Manual First-Frame Edit Prompt\n"
+            "==============================\n"
+            f"Source image: {source}\n"
+            f"Save edited result to: {out}\n\n"
+            f"{prompt}\n",
+            encoding="utf-8",
+        )
+        print(f"MANUAL_FIRST_FRAME_PROMPT_SAVED: {prompt_out}", flush=True)
+        return prompt_out
 
     if max_calls is not None and max_calls > 0:
         cdir = (counter_dir or out.parent).resolve()

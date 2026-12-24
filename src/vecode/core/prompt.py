@@ -115,6 +115,14 @@ def build_image_editor_instructions(
             "`edited_first.png` (matched to `orig_first.png`'s aspect ratio/resolution) — no external image-editing API is required! "
             f"Only if you have no built-in image tool, fall back to `{edit_first_cmd}`."
         )
+    if image_backend == "manual":
+        return (
+            f"{common_rule}\n"
+            "   **Manual First-Frame Handoff Mode** (no image API / local checkpoint configured): "
+            "If frame 0 does NOT change, reuse `orig_first.png`. If frame 0 DOES change, write the complete vivid editing prompt "
+            "to `export_pack/first_frame_prompt.txt` (or call `vecode edit-frame --backend manual ...`) so the user can edit `orig_first.png` "
+            "in any web image tool and save it as `edited_first.png`."
+        )
     return (
         f"{common_rule}\n"
         "   ```bash\n"
@@ -200,15 +208,15 @@ def build_edit_prompt(
 
     depth_flag = " \\\n     --out-depth-mp4 edited_depth.mp4" if needs_depth_pass else ""
 
-    if inner_only:
+    if inner_only or renderer == "export-pack":
         outer_loop_line = (
-            "- **Outer loop SKIPPED (`--inner-only` preview mode)**: Do NOT invoke the video renderer! "
-            "Focus on perfecting `edited_scene.blend`, `edited_whitemodel.mp4`, `edited_first.png` (if needed), "
-            "and `caption.json` so the user can inspect the cheap 3D/keyframe draft and run `vecode render-last` later."
+            "- **Outer loop in Web-UI Export Pack / Preview mode (`export-pack` / `--inner-only`)**: Do NOT call a cloud/local video renderer. "
+            "Focus on perfecting `edited_scene.blend`, `edited_whitemodel.mp4`, `edited_first.png` (if frame 0 changes and an image tool is available), "
+            "and `caption.json` so `export_pack/` (ready for Hailuo H3 / Seedance 2.5 / Kling 4 / HappyWan web UIs or `vecode render-last`) is complete."
         )
         render_tool_section = (
-            "4. **Neural Video Renderer**: DISABLED in `--inner-only` preview mode. "
-            "Write `caption.json` with keys `summary`, `detailed_description`, `overall_soundscape`, `non_diegetic_music` and stop after verifying `edited_whitemodel.mp4` and `edited_first.png`."
+            "4. **Neural Video Renderer (`export-pack` mode)**: No automated video renderer is invoked in this run. "
+            "Write `caption.json` with keys `summary`, `detailed_description`, `overall_soundscape`, `non_diegetic_music` and stop after verifying `edited_whitemodel.mp4`."
         )
         step6_and_7 = (
             "6. Write `caption.json` matching ALL requested edits vividly (matching `edited_first.png` and `edited_whitemodel.mp4`).\n"

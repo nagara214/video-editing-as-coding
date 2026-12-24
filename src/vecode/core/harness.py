@@ -54,7 +54,8 @@ def run_edit_case(
     cid = case["case_id"]
     work_dir = work_dir.resolve()
     render_case_dir = render_case_dir.resolve()
-    final_out = render_case_dir / ("edited_whitemodel.mp4" if inner_only else "final.mp4")
+    is_export_only = inner_only or (renderer == "export-pack")
+    final_out = render_case_dir / ("edited_whitemodel.mp4" if is_export_only else "final.mp4")
 
     if final_out.is_file() and final_out.stat().st_size > 10_000 and not force:
         print(f"[v1] skip done: {cid} -> {final_out}", flush=True)
@@ -197,13 +198,16 @@ def run_edit_case(
     calls_file = work_dir / ".render_video_calls.json"
     calls = json.loads(calls_file.read_text(encoding="utf-8")) if calls_file.is_file() else []
 
-    if inner_only:
+    if is_export_only:
         wm_out = work_dir / "edited_whitemodel.mp4"
         if not wm_out.is_file():
-            raise RuntimeError(f"[v1][inner-only] {cid} did not produce edited_whitemodel.mp4; see {log_path}")
+            raise RuntimeError(f"[v1][{renderer}] {cid} did not produce edited_whitemodel.mp4; see {log_path}")
         shutil.copy2(wm_out, final_out)
         chosen = wm_out
         used_fallback_render = False
+        from vecode.export_pack import build_export_pack
+
+        build_export_pack(work_dir)
     else:
         chosen: Path | None = None
         fv = ed_data.get("final_video_path")

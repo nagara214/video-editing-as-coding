@@ -13,6 +13,7 @@ from vecode.blender.render_blend import inspect_blend
 from vecode.config import load_config
 from vecode.core.prompt import build_edit_prompt
 from vecode.doctor import run_doctor
+from vecode.export_pack import build_export_pack
 from vecode.image_editors.api_editors import (
     build_flux2_bfl_api_payload,
     build_minimax_h3_image_api_payload,
@@ -23,6 +24,7 @@ from vecode.image_editors.local_flux2 import normalize_flux2_prompt
 from vecode.image_editors.local_h3_image import normalize_h3_image_prompt
 from vecode.image_editors.local_qwen21 import normalize_qwen21_prompt
 from vecode.mcp_server import handle_rpc_message
+from vecode.preflight import format_preflight_plan, resolve_runtime_plan
 from vecode.renderers import invoke_render_video
 from vecode.renderers.api_renderers import (
     build_happywan_payload,
@@ -94,7 +96,7 @@ def test_core_prompt_preserves_verified_invariants():
         inner_only=True,
         needs_depth_pass=True,
     )
-    assert "DISABLED in `--inner-only` preview mode" in inner_prompt
+    assert "export-pack" in inner_prompt and "--inner-only" in inner_prompt
     assert "--out-depth-mp4 edited_depth.mp4" in inner_prompt
     assert "--backend qwen-image-2.1" in inner_prompt
 
@@ -250,7 +252,9 @@ def test_report_generation_and_mcp_and_doctor(tmp_path: Path):
     assert r_init and r_init["result"]["serverInfo"]["name"] == "vecode-mcp"
     r_list = handle_rpc_message({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
     tool_names = [t["name"] for t in r_list["result"]["tools"]]
-    assert set(tool_names) == {"inspect_scene", "render_whitemodel", "edit_first_frame", "render_video", "build_report"}
+    assert set(tool_names) == {
+        "inspect_scene", "render_whitemodel", "edit_first_frame", "render_video", "build_report", "export_pack"
+    }
     r_call = handle_rpc_message({
         "jsonrpc": "2.0", "id": 3, "method": "tools/call",
         "params": {"name": "build_report", "arguments": {"run_dir": str(tmp_path)}},
@@ -306,3 +310,54 @@ def test_real_blender_scene_create_and_inspect(tmp_path: Path):
     )
     assert len(list((out_dir / "frames").glob("frame_*.png"))) == 2
     assert len(list(depth_dir.glob("depth_*.png"))) == 2
+
+
+def test_preflight_explicit_no_silent_downgrade_and_1key_pairing(monkeypatch, tmp_path: Path):
+    for var in (
+        "MINIMAX_API_KEY", "DASHSCOPE_API_KEY", "ARK_API_KEY", "SEEDANCE_API_KEY",
+        "KLING_API_KEY", "MAGI_API_KEY", "WAVESPEED_API_KEY", "FAL_KEY",
+        "RUNWAY_API_KEY", "OPENAI_API_KEY", "BFL_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY",
+        "MINIMAX_H3_DIR", "MINIMAX_H3_IMAGE_DIR", "MAVE_ROOT", "SOLAR_ROOT", "SOLAR_CONTROL_LORA",
+    ):
+        monkeypatch.delenv(var, raising=False)
+
+    # Zero-key auto mode transparently announces agent-direct + manual + export-pack
+    p0 = resolve_runtime_plan(recon_backend="auto", renderer="auto", image_backend="auto")
+    assert p0.recon_backend == "agent-direct"
+    assert p0.image_backend == "manual"
+    assert p0.renderer == "export-pack"
+    assert "export_pack" in format_preflight_plan(p0)
+
+    # Explicit flags NEVER silently downgrade!
+    with pytest.raises(RuntimeError, match="Explicit `--recon-backend mave`"):
+        resolve_runtime_plan(recon_backend="mave", renderer="auto", image_backend="auto")
+    with pytest.raises(RuntimeError, match="Explicit `--renderer h3`"):
+        resolve_runtime_plan(recon_backend="auto", renderer="h3", image_backend="auto")
+
+    # 1-Key auto-pairing tests
+    monkeypatch.setenv("ARK_API_KEY", "test_ark_key")
+    p_ark = resolve_runtime_plan(recon_backend="auto", renderer="auto", image_backend="auto")
+    assert p_ark.renderer == "seedance-api" and p_ark.image_backend == "seedream-api"
+    monkeypatch.delenv("ARK_API_KEY")
+
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "test_ds_key")
+    p_ds = resolve_runtime_plan(recon_backend="auto", renderer="auto", image_backend="auto")
+    assert p_ds.renderer == "happywan-api" and p_ds.image_backend == "qwen-image-2.0-api"
+    monkeypatch.delenv("DASHSCOPE_API_KEY")
+
+    monkeypatch.setenv("MINIMAX_API_KEY", "test_mm_key")
+    p_mm = resolve_runtime_plan(recon_backend="auto", renderer="auto", image_backend="auto")
+    assert p_mm.renderer == "h3-api" and p_mm.image_backend == "h3-image-api"
+
+    # Web-UI export_pack builder test
+    (tmp_path / "edited_whitemodel.mp4").write_bytes(b"fake_mp4_bytes")
+    (tmp_path / "orig_first.png").write_bytes(b"fake_png_bytes")
+    (tmp_path / "caption.json").write_text(json.dumps({
+        "summary": "A cyberpunk car drifts under neon rain.",
+        "detailed_description": "[Shot 1] Starts from the first frame and follows the drift.",
+    }), encoding="utf-8")
+    ep = build_export_pack(tmp_path)
+    assert ep["ok"] is True
+    assert Path(ep["prompt_ready"]).is_file()
+    txt = Path(ep["prompt_ready"]).read_text(encoding="utf-8")
+    assert "Seedance 2.5" in txt and "MiniMax Hailuo H3" in txt and "<Video 1>" in txt

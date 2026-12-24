@@ -40,6 +40,7 @@ VIDEO_BACKENDS = (
     "wan-r2v-api",
     "wan-vace-api",
     "runway-api",
+    "export-pack",
     "custom-cmd",
 )
 
@@ -238,6 +239,18 @@ def invoke_render_video(
     # Auto-locate edited_depth.mp4 if wan-vace-api is selected
     if backend == "wan-vace-api" and depth_video is None and (work_dir / "edited_depth.mp4").is_file():
         depth_video = work_dir / "edited_depth.mp4"
+
+    if backend == "export-pack":
+        from vecode.export_pack import build_export_pack
+
+        res = build_export_pack(work_dir)
+        res["backend"] = "export-pack"
+        res["next_step"] = (
+            f"Exported Web-UI handoff pack to {res['export_pack_dir']}. "
+            "Upload edited_whitemodel.mp4 + first_frame.png + prompt_ready.txt to Hailuo H3 / Seedance 2.5 / Kling 4 / HappyWan, "
+            "or set a video API key and run `vecode render-last`."
+        )
+        return res
 
     call_idx = len(calls) + 1
     out_mp4 = renders_dir / f"render_{call_idx}.mp4"

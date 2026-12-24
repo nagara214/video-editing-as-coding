@@ -14,8 +14,10 @@ from vecode.config import load_config
 from vecode.core.harness import render_last_run, run_edit_case
 from vecode.core.telemetry import print_telemetry_summary
 from vecode.doctor import print_doctor
+from vecode.export_pack import build_export_pack
 from vecode.image_editors import IMAGE_BACKENDS
 from vecode.image_editors import main as edit_frame_main
+from vecode.preflight import format_preflight_plan, resolve_runtime_plan
 from vecode.recon.agent_direct import reconstruct_direct_with_agent
 from vecode.recon.mave_runner import reconstruct_single_with_mave
 from vecode.renderers import VIDEO_BACKENDS
@@ -34,6 +36,21 @@ def _cmd_edit(args: argparse.Namespace) -> int:
     case_id = args.case_id or f"{src_video.stem}_{ts}"
     out_dir = Path(args.out_dir).resolve() if args.out_dir else (Path.cwd() / "runs" / case_id)
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Explicit transparent preflight plan (never silently downgrades explicit flags!)
+    try:
+        plan = resolve_runtime_plan(
+            recon_backend=args.recon_backend,
+            renderer=args.renderer,
+            image_backend=args.image_backend,
+            has_existing_blend=bool(args.blend or args.from_run),
+            inner_only=args.inner_only,
+            cfg=cfg,
+        )
+    except RuntimeError as e:
+        print(f"[ERROR] {e}", file=sys.stderr)
+        return 1
+    print(format_preflight_plan(plan), flush=True)
 
     # Resolve Phase 1 3D scene (.blend + orig_whitemodel.mp4)
     orig_wm: Path | None = None
@@ -58,7 +75,7 @@ def _cmd_edit(args: argparse.Namespace) -> int:
             orig_wm = sibling_wm
     else:
         recon_dir = out_dir / "recon"
-        if args.recon_backend == "mave":
+        if plan.recon_backend == "mave":
             rdir = reconstruct_single_with_mave(
                 source_video=src_video,
                 out_dir=recon_dir,
@@ -93,8 +110,8 @@ def _cmd_edit(args: argparse.Namespace) -> int:
         agent=args.agent,
         model=args.model,
         reasoning_effort=args.reasoning_effort,
-        renderer=args.renderer,
-        image_backend=args.image_backend,
+        renderer=plan.renderer,
+        image_backend=plan.image_backend,
         max_renders=args.max_renders,
         max_image_edits=args.max_image_edits,
         default_structure_until=args.structure_until,
@@ -115,8 +132,10 @@ def _cmd_edit(args: argparse.Namespace) -> int:
     print(f"\nOutput: {final_out}")
     if (out_dir / "report.html").is_file():
         print(f"Report: {out_dir / 'report.html'}")
-    if args.inner_only:
-        print(f"Next:   vecode render-last {out_dir} --renderer {args.renderer}")
+    if (out_dir / "export_pack").is_dir():
+        print(f"Export: {out_dir / 'export_pack'} (ready for Hailuo H3 / Seedance 2.5 / Kling 4 / HappyWan web UIs)")
+    if args.inner_only or plan.renderer == "export-pack":
+        print(f"Next:   Set a video API key (or local H3) and run `vecode render-last {out_dir}`")
     return 0
 
 
@@ -197,12 +216,12 @@ def build_parser() -> argparse.ArgumentParser:
     ed.add_argument("--case-id", default="")
     ed.add_argument("--blend", default="", help="Skip Phase 1 by supplying an existing scene.blend")
     ed.add_argument("--from-run", default="", help="Multi-turn edit: continue directly from a previous run's edited_scene.blend")
-    ed.add_argument("--recon-backend", default=cfg.get("defaults", "recon_backend", "mave"), choices=("mave", "agent-direct"))
+    ed.add_argument("--recon-backend", default="auto", choices=("auto", "mave", "agent-direct"))
     ed.add_argument("--agent", default=cfg.get("defaults", "agent", "codex"), choices=AGENT_DRIVERS)
     ed.add_argument("--model", default=cfg.get("defaults", "agent_model", "deepseek-v4.1-flash-1214"))
     ed.add_argument("--reasoning-effort", default=cfg.get("defaults", "reasoning_effort", "high"))
-    ed.add_argument("--renderer", default=cfg.get("defaults", "renderer", "h3"), choices=VIDEO_BACKENDS)
-    ed.add_argument("--image-backend", default=cfg.get("defaults", "image_backend", "native"), choices=IMAGE_BACKENDS)
+    ed.add_argument("--renderer", default="auto", choices=("auto",) + VIDEO_BACKENDS)
+    ed.add_argument("--image-backend", default="auto", choices=("auto",) + IMAGE_BACKENDS)
     ed.add_argument("--ref", action="append", default=[], help="Optional reference image(s) (repeatable)")
     ed.add_argument("--inner-only", action="store_true", help="Run cheap 3D + first-frame inner loop only (skip video rendering)")
     ed.add_argument("--max-renders", type=int, default=int(cfg.get("defaults", "max_renders", 2)))
@@ -255,10 +274,13 @@ def build_parser() -> argparse.ArgumentParser:
     rl.add_argument("--native-audio", action="store_true")
     rl.add_argument("--render-cmd", default="")
 
-    # 6. report
+    # 6. report & export-pack
     rp = sub.add_parser("report", help="Generate interactive split-curtain report.html for a run directory.")
     rp.add_argument("run_dir")
     rp.add_argument("--out", default="")
+
+    ep = sub.add_parser("export-pack", help="Build a Web-UI handoff pack (edited_whitemodel.mp4 + first_frame.png + prompt_ready.txt).")
+    ep.add_argument("run_dir")
 
     # 7. batch (benchmark reproduction)
     bt = sub.add_parser("batch", help="Run Phase 2 across a JSON manifest (paper benchmark reproduction / multi-GPU sharding).")
@@ -375,6 +397,10 @@ def main(argv: list[str] | None = None) -> None:
     if args.command == "report":
         out = generate_report(args.run_dir, out_html=args.out or None)
         print(f"REPORT_OK: {out}")
+        return
+    if args.command == "export-pack":
+        res = build_export_pack(args.run_dir)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
         return
     if args.command == "batch":
         sys.exit(_cmd_batch(args))
