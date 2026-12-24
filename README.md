@@ -11,6 +11,17 @@
 
 ---
 
+## Two Ways to Use It (Inside Your Agent vs. Headless Runner)
+
+Both modes share the exact same two-loop protocol and 4 core tools — pick whichever fits your workflow:
+
+| Mode | Relationship | Best For | How You Drive It |
+|---|---|---|---|
+| **1. Inside Your Agent** *(Recommended)* | **`vecode` runs inside your coding agent** as a Skill (`SKILL.md`) or MCP (`vecode-mcp`) | Daily video editing, creative iteration, Demos | Chat naturally in **Antigravity, Claude Code, Codex, DSH, ZCode, Cursor, OpenCode**, etc. Reuses your host agent's native image tool & lets you tweak 3D previews interactively. |
+| **2. Headless CLI / Batch** | **Your coding agent runs inside `vecode`** (`vecode edit` / `vecode batch`) | Unattended runs, multi-GPU paper benchmarks, CI | One terminal command spawns `codex / claude / dsh / zcode / gemini / opencode / qwen-code / kimi / openai-api` headlessly and archives `final.mp4`, `telemetry_v1.json`, and `report.html`. |
+
+---
+
 ## Key Highlights
 
 - **Universal Multi-Agent Support**: Use directly inside **Antigravity, Claude Code, Codex, DSH (`@deepseek-ai/dsh`), ZCode (`zcode-cli`), Cursor, Gemini CLI, OpenCode, Qwen Code, Kimi**, or via our built-in zero-CLI **`openai-api`** loop and zero-dependency **`vecode-mcp`** stdio MCP server.
@@ -63,14 +74,27 @@ Copy [`vecode.example.yaml`](vecode.example.yaml) to `vecode.yaml` (gitignored) 
 
 ## Quickstart
 
-### Mode 1 — Universal Agent Skill (Antigravity / Claude Code / Codex / DSH / ZCode / Cursor)
-Open this repo (or install [`skills/video-editing-as-coding/SKILL.md`](skills/video-editing-as-coding/SKILL.md) into your agent's skills directory) and talk naturally to your coding agent:
+### Mode 1 — Inside Your Agent: Install as a Universal Skill *(Recommended)*
+Use `vecode` directly inside **Antigravity, Claude Code, Codex, DSH, ZCode, Cursor, Gemini CLI, or OpenCode**:
+
+```bash
+# Option A: install via the standard Agent Skills CLI
+npx skills add nagara214/video-editing-as-coding
+
+# Option B: symlink or copy skills/video-editing-as-coding into your agent's skills folder
+ln -s "$PWD/skills/video-editing-as-coding" ~/.claude/skills/video-editing-as-coding        # Claude Code
+ln -s "$PWD/skills/video-editing-as-coding" ~/.codex/skills/video-editing-as-coding         # Codex
+ln -s "$PWD/skills/video-editing-as-coding" ~/.gemini/config/skills/video-editing-as-coding # Antigravity
+```
+*(Or simply open this repo in your agent — `AGENTS.md` and `CLAUDE.md` point directly to `SKILL.md`.)*
+
+Then chat naturally with your agent:
 
 > *"Edit `demo.mp4`: replace the man with Steve, turn the scene into Minecraft style, and orbit the camera 260° overhead in reverse."*
 
-Your agent follows the exact two-loop protocol automatically — using its own native image tool for frame 0 if available, Blender for 3D scene edits, and `vecode render-video` for neural rendering.
+Your agent follows the exact two-loop protocol automatically — using its own native image tool for frame 0 if available, Blender for 3D scene edits, and `vecode render-video` (or `vecode-mcp`) for neural rendering.
 
-### Mode 2 — Stdio MCP Server (`vecode-mcp`, Zero External Dependencies)
+### Mode 2 — Inside Your Agent: Stdio MCP Server (`vecode-mcp`, Zero Extra Dependencies)
 Register `vecode-mcp` in any MCP client (Antigravity, Claude Desktop, Cursor, Claude Code, DSH, ZCode):
 
 ```json
@@ -84,7 +108,7 @@ Register `vecode-mcp` in any MCP client (Antigravity, Claude Desktop, Cursor, Cl
 ```
 Exposes 5 tools over stdio: `inspect_scene`, `render_whitemodel`, `edit_first_frame`, `render_video`, and `build_report`.
 
-### Mode 3 — Single-Command CLI (`vecode edit`)
+### Mode 3 — Wrapping an Agent: Headless CLI (`vecode edit` / `vecode batch`)
 
 ```bash
 # 1. Local native MiniMax-H3 default (with Codex, DSH, ZCode, Claude, Gemini, etc.)
