@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Portable first-frame image editor wrapper (delegates to `vecode.image_editors`).
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PY="${VECODE_SR_PYTHON:-${SR_PYTHON:-python3}}"
+export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
+export PYTHONPATH="$ROOT/src${DIFFUSERS_SRC:+:$DIFFUSERS_SRC}${PYTHONPATH:+:$PYTHONPATH}"
+exec "$PY" -u -m vecode.image_editors "$@"

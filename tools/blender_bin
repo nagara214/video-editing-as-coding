@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Portable headless Blender launcher (checks BLENDER_BIN -> local tools/blender -> macOS Blender.app -> PATH).
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [ -n "${BLENDER_BIN:-}" ] && [ -x "${BLENDER_BIN}" ]; then
+  exec "${BLENDER_BIN}" "$@"
+elif [ -x "$ROOT/tools/blender/blender" ]; then
+  exec "$ROOT/tools/blender/blender" "$@"
+elif [ -x "/Applications/Blender.app/Contents/MacOS/Blender" ]; then
+  exec "/Applications/Blender.app/Contents/MacOS/Blender" "$@"
+elif command -v blender >/dev/null 2>&1; then
+  exec "$(command -v blender)" "$@"
+else
+  echo "[ERROR] Blender not found. Install Blender 4.5 LTS or set BLENDER_BIN." >&2
+  exit 127
+fi

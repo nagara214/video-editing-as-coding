@@ -1,0 +1,99 @@
+# Copy to `vecode.yaml` (gitignored) or override any value with `VECODE_*` environment variables.
+
+paths:
+  # Auto-detected from PATH, tools/blender/blender, or /Applications/Blender.app on macOS
+  blender_bin: ""
+  ffmpeg_bin: "ffmpeg"
+  ffprobe_bin: "ffprobe"
+  # Optional: separate Python environments for local GPU models / MAVE
+  mave_root: ""          # Path to third_party/MAVE/code/pipeline
+  mave_python: ""        # Python executable in the MAVE conda/venv env
+  sr_python: ""          # Python executable with diffusers/torch for local H3 / SolarRenderer
+  diffusers_src: ""      # Optional custom diffusers checkout for local MiniMax-H3-Image
+
+models:
+  # Local checkpoints (only required when using local GPU backends)
+  minimax_h3_dir: ""                 # Local MiniMax-H3 Ref2VA checkpoint
+  minimax_h3_image_dir: ""           # Local MiniMax-H3-Image checkpoint
+  solar_root: ""                     # Local SolarRenderer-main checkout
+  solar_control_lora: ""             # Local solarrenderer_control_lora.safetensors
+  solar_dmd_lora: ""                 # Optional 4-step distilled LoRA
+  qwen_image_model: "Qwen/Qwen-Image-2.1"        # Latest Qwen-Image-2.1 (or Qwen/Qwen-Image-2.1-Turbo)
+  flux2_model: "black-forest-labs/FLUX.2-dev"    # Latest open-weight FLUX.2-dev (32B, up to 10 refs)
+
+defaults:
+  # Coding agent: codex | claude | dsh | zcode | gemini | opencode | qwen-code | kimi | openai-api | custom-cmd
+  agent: "codex"
+  agent_model: "deepseek-v4.1-flash-1214"
+  reasoning_effort: "high"
+
+  # Video renderer:
+  #   Local: h3 (recommended default), solar (finer 3D control / paper benchmark), solar-4step
+  #   Cloud APIs (late 2026): h3-api, happywan-api, magi2-api, seedance-api, kling-api, wan-r2v-api, wan-vace-api, runway-api, custom-cmd
+  renderer: "h3"
+  render_steps: 30
+  max_renders: 2
+  default_structure_until: 0.5       # Used by solar renderer (continuous u in [0.0, 1.0])
+  sp_size: 1                         # Multi-GPU TP (h3) or SP (solar): 1, 2, 4, or 8
+
+  # First-frame image editor:
+  #   native (let host agent use its own built-in image tool, e.g. Antigravity / Codex / MCP)
+  #   Local: minimax-h3-image, qwen-image-2.1, flux2
+  #   Cloud APIs: openai-image-api, seedream-api, flux2-api, gemini-image-api, h3-image-api, qwen-image-2.0-api, custom-cmd
+  image_backend: "native"
+  max_image_edits: 3
+
+  # Phase 1 3D scene lifting: mave | agent-direct
+  recon_backend: "mave"
+  mave_target_sec: 900.0
+  mave_limit_sec: 1800.0
+
+  # Audio handling
+  keep_audio: false                  # Mux source audio back onto silent neural renders
+  native_audio: false                # Enable native audio-video sync on APIs that support it
+
+# Cloud API endpoints & model IDs (API keys are ALWAYS read from environment variables, never committed!)
+api:
+  # Upload helper for APIs requiring public HTTPS URLs (fal | data-uri | custom-upload-cmd)
+  media_upload: "auto"
+  media_upload_cmd: ""               # e.g. "ossutil cp {path} oss://bucket/tmp/{name} && echo https://cdn.example.com/tmp/{name}"
+
+  # MiniMax Hailuo H3 Video & H3-Image API (MINIMAX_API_KEY or FAL_KEY)
+  minimax_provider: "auto"           # auto | official | fal
+  minimax_base_url: "https://api.minimax.io/v1"
+  minimax_video_model: "MiniMax-H3"  # MiniMax-H3 | MiniMax-H3-Highspeed | minimax/h3/reference-to-video (fal)
+  minimax_image_model: "minimax-h3-image"
+
+  # ByteDance Seedance 2.5 Ref2V (ARK_API_KEY or SEEDANCE_API_KEY)
+  seedance_base_url: "https://ark.cn-beijing.volces.com/api/v3"
+  seedance_model: "doubao-seedance-2-5-260628"
+
+  # Kling 4.0 / 4.5 Omni (KLING_API_KEY or FAL_KEY)
+  kling_base_url: "https://api.klingai.com/v1"
+  kling_model: "kling-video-v4"      # kling-video-v4 | kling-video-v4.5
+
+  # Alibaba DashScope HappyWan (latest Dec 2026), Wan 2.7 R2V & Qwen-Image-2.0-Pro (DASHSCOPE_API_KEY)
+  dashscope_base_url: "https://dashscope.aliyuncs.com/api/v1"
+  happywan_model: "happywan"         # happywan | happywan-prime (2-45s, up to 50 imgs + 10 vids, native audio)
+  wan_r2v_model: "wan2.7-r2v"
+  qwen_image_api_model: "qwen-image-2.0-pro"
+
+  # Sand.ai MAGI-2 (480B MoE flagship, up to 20 refs, 4-30s, native audio; MAGI_API_KEY or FAL_KEY)
+  magi2_provider: "auto"             # auto | fal | custom
+  magi2_base_url: "https://api.wavespeed.ai/api/v3"
+  magi2_model: "magi-2"
+  magi2_fal_endpoint: "sand-ai/magi-2"
+
+  # fal.ai Wan 2.2 VACE Depth (FAL_KEY) — consumes exact Blender Z-depth pass + edited first frame
+  wan_vace_fal_endpoint: "fal-ai/wan-22-vace-fun-a14b/depth"
+
+  # Runway Gen-4.5 / Veo 3.1 (RUNWAY_API_KEY)
+  runway_base_url: "https://api.dev.runwayml.com/v1"
+  runway_model: "gen4.5"             # gen4.5 | veo3.1_fast
+
+  # Optional cloud image APIs (skip if using --image-backend native)
+  seedream_model: "doubao-seedream-5-5-261028"   # ByteDance Seedream 5.5 via Volcengine Ark (ARK_API_KEY)
+  bfl_base_url: "https://api.bfl.ai/v1"          # Black Forest Labs FLUX.2 Pro/Max (BFL_API_KEY)
+  flux2_api_model: "flux-2-pro"                  # flux-2-pro | flux-2-max | flux-2-flex
+  gemini_image_model: "gemini-3-pro-image-preview"  # Google Nano Banana 3 / Pro (GEMINI_API_KEY)
+  openai_image_model: "gpt-image-2.6"            # OpenAI GPT Image 2.6 (OPENAI_API_KEY)

@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Capped wrapper around tools/edit_first_frame (enforces EDIT_FIRST_MAX_CALLS, default 3).
+set -euo pipefail
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export EDIT_FIRST_MAX_CALLS="${EDIT_FIRST_MAX_CALLS:-3}"
+exec "$DIR/edit_first_frame" "$@"
