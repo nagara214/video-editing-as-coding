@@ -28,6 +28,23 @@
 
 ---
 
+## ❓ Why `vecode`?
+
+> *"If I already have MiniMax H3, Seedance 2.5, Kling 4, or HappyWan, why don't I just prompt them directly?"*
+
+Because **pixel-space video models have no 3D coordinate system, no physics engine, and no debugger** — they pack every edit into a single opaque forward pass. **`vecode` decouples *reasoning* from *rendering*** so each model does what it is actually best at:
+
+| Capability | Direct Pixel Video Model | With **`vecode`** *(3D Scene Code + Same Renderer)* |
+|---|---|---|
+| 🎥 **3D Camera & Viewpoint** *(e.g. 260° overhead orbit)* | Often ignores camera moves or breaks scene geometry | Exact keyframed 3D camera rig in Blender, rendered frame-by-frame |
+| 🧱 **Multi-Instruction Compositional Edits** | Drops sub-edits or leaks changes across unrelated regions | Decomposed into ordered, verifiable Python edits + decoupled frame 0 |
+| 🎱 **Physics & Cause-and-Effect Reasoning** | Hallucinates trajectories, intersections, or gravity | Simulated & baked in Blender's 3D physics engine before rendering pixels |
+| 🔁 **Verification, Debugging & Multi-Turn Edits** | One-shot lottery; chained edits accumulate pixel drift | Inspects `Src vs. Out` contact sheets, debugs code, and compiles multi-turn IR in **one** render pass |
+
+On the **exact same `MiniMax-H3` video backbone** (zero retraining), shifting editing into 3D scene code raises CoVEBench **Instruction Following (IFS) from `78.7 → 95.7`**, **Unedited Preservation (UAS) from `62.0 → 83.9`**, and **Visual Quality (VQR) from `4.11 → 4.45`**. Every future upgrade to coding agents or video renderers makes `vecode` stronger automatically.
+
+---
+
 ## 🧩 What You Need to Provide
 
 Everything required vs. optional is listed upfront — and every choice is announced explicitly before running (explicit flags are never silently downgraded):
