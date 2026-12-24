@@ -8,8 +8,8 @@ This guide covers installing **MAVE** for automated Phase 1 3D scene lifting and
 
 [MAVE](https://arxiv.org/abs/2611.22464) is an open-source video-to-3D-white-model reconstruction pipeline combining metric 3D perception (camera tracking, depth, human/object pose) with agentic Blender scene assembly.
 
-- **You do NOT need MAVE** if you are running interactively with a strong frontier multimodal coding agent (e.g., GPT-6.3 Astra, Claude Opus, Gemini Pro) — direct agent coarse modeling (`--recon-backend agent-direct`) is faster, requires zero perception GPUs, and produces cleaner task-focused scenes.
-- **Install MAVE** if you are running with a lighter coding agent (e.g., DeepSeek-V4.1-Flash), handling complex long-camera real-world footage, or reproducing the paper's 4 benchmarks.
+- **You do NOT need MAVE** if your coding agent has strong 3D spatial modeling ability (e.g., **`GPT-6.3 Astra`**, Claude Opus, Gemini Pro) — direct agent coarse modeling (`--recon-backend agent-direct`) is faster, requires zero perception GPUs, and produces cleaner task-focused scenes.
+- **Install MAVE** when using an agent with weaker 3D modeling ability (e.g., **`DeepSeek-V4.1-Flash`**), handling complex long-camera real-world footage, or reproducing the paper's 4 benchmarks.
 
 ### Installing MAVE
 1. Clone the official MAVE repository into `third_party/MAVE` (or set `MAVE_ROOT=/path/to/MAVE/code/pipeline`).

@@ -30,9 +30,9 @@
 
 ## ❓ 为什么需要 `vecode`？
 
-> *“既然我本来就要提供 MiniMax H3 / Seedance 2.5 / 可灵 4 / HappyWan 这些视频模型，直接给它们发 Prompt 不就行了吗，为什么还需要你？”*
+> *“现在 MiniMax H3、Seedance 2.5、可灵 4、HappyWan 这些视频模型已经很强了，为什么不直接发 Prompt 让它们改视频，还要绕一道 3D Blender 代码？”*
 
-因为**像素空间视频模型没有 3D 坐标系、没有物理引擎，也没法写代码 Debug**——所有复杂要求都被硬塞进一次黑盒前向传播。**`vecode` 把「规划推理」和「像素渲染」彻底解耦**，让 Coding Agent 和视频模型各司其职：
+因为**像素空间视频模型没有 3D 坐标系、没有物理引擎，也没法写代码 Debug**——所有复杂要求都被硬塞进一次黑盒前向传播。**`vecode` 把「规划推理」和「像素渲染」彻底解耦**：Coding Agent 在 Blender Python 里负责拆解指令、精确控相机、解算物理和 Debug，视频模型只专注做好它最擅长的事——把白模与首帧渲染成高质感画面。
 
 | 能力维度 | 直接调用视频编辑/生成模型 | 加上 **`vecode`** *（3D 场景代码 + 同一个渲染模型）* |
 |---|---|---|
@@ -41,7 +41,7 @@
 | 🎱 **刚体物理与因果推理** *(碰撞、掉落、遮挡)* | 轨迹、穿模与重力规律全靠“猜” | 在 Blender 3D 物理引擎中真实解算并烘焙关键帧后再出像素 |
 | 🔁 **视觉回检、纠错与多轮连续编辑** | 单次抽卡；多轮连续编辑越剪越糊、难以回退 | 看 `Src vs. Out` 对比图自主 Debug 代码；多轮改 `.blend` 只渲染**一次**、零漂移回退 |
 
-在**完全相同的 `MiniMax-H3` 视频底座**上，把编辑推理转移到 3D 场景代码后，CoVEBench **指令遵循率（IFS）从 `78.7 → 95.7`**、**未编辑区域保持（UAS）从 `62.0 → 83.9`**、**视觉质量（VQR）从 `4.11 → 4.45`**；并且未来只要换更强的 Coding Agent 或视频渲染器，效果自动跟着涨。
+在**完全相同的 `MiniMax-H3` 视频底座**上，仅配合 **`DeepSeek-V4.1-Flash`**，把编辑推理转移到 3D 场景代码就能把 CoVEBench **指令遵循率（IFS）从 `78.7 → 95.7`**、**未编辑区域保持（UAS）从 `62.0 → 83.9`**、**视觉质量（VQR）从 `4.11 → 4.45`**；换成更强的 Coding Agent（如 **`GPT-6.3 Astra`**）或更强的视频渲染器，效果还会有更大提升。
 
 ---
 
@@ -52,7 +52,7 @@
 
 | 模块 | 你需要提供什么？ | 不提供 / 零配置时会怎样？ |
 |---|---|---|
-| 🧊 **1. 3D 场景构建**<br><sub>视频 → `scene.blend`</sub> | • **默认（零额外安装）**：直接由你的 Coding Agent 看源视频抽帧，写 Blender 代码构建粗白模。<br>• **可选安装 [MAVE](https://arxiv.org/abs/2611.22464)**：开源的「视频 → Blender 3D 白模」自动重建管线（带相机与人体/物体 3D 追踪），适合轻量 Agent（如 DeepSeek-V4.1-Flash）、复杂真实运镜或批量跑 Benchmark（[安装说明](docs/benchmarks.md)）。 | `auto` 模式会明确提示未检测到 MAVE 并使用 Agent 直接建白模；若显式传入 `--recon-backend mave` 则直接报错并给出安装指引。 |
+| 🧊 **1. 3D 场景构建**<br><sub>视频 → `scene.blend`</sub> | • **默认（零额外安装）**：直接由你的 Coding Agent 看源视频抽帧，写 Blender 代码构建粗白模。<br>• **可选安装 [MAVE](https://arxiv.org/abs/2611.22464)**：开源的「视频 → Blender 3D 白模」自动重建管线（带相机与人体/物体 3D 追踪）。适合 **3D 建模能力较弱的 Agent**（如 `DeepSeek-V4.1-Flash`）、复杂真实运镜或批量跑 Benchmark；如果使用的是 **`GPT-6.3 Astra`** 这类强多模态建模 Agent，通常**不需要安装 MAVE**（[安装说明](docs/benchmarks.md)）。 | `auto` 模式会明确提示未检测到 MAVE 并使用 Agent 直接建白模；若显式传入 `--recon-backend mave` 则直接报错并给出安装指引。 |
 | 🎨 **2. 首帧图像编辑**<br><sub>仅当首帧需要改动时才用到</sub> | • **自带生图/改图的 Agent**（Antigravity、Codex 或已挂生图 MCP）→ **不用额外提供任何东西**（`native`）。<br>• **纯代码/视觉 Agent**（DeepSeek / DSH、Claude Code、ZCode 等）→ 提供 1 个云端图像 API Key *或* 本地开源权重（`MiniMax-H3-Image`、`Qwen-Image-2.1`、`FLUX.2-dev`）。 | 纯运镜/动作类编辑自动复用 `orig_first.png`。若需改首帧且未配任何图像后端，会生成 `export_pack/first_frame_prompt.txt`，你可在任意网页工具改完 `orig_first.png` 存为 `edited_first.png` 继续。 |
 | 🎬 **3. 最终视频渲染**<br><sub>白模视频 + 首帧 → 成片</sub> | • **云端 API（零本地 GPU）**：提供 1 个视频 API Key —— **MiniMax H3**、**阿里 HappyWan**、**字节 Seedance 2.5**、**可灵 Kling 4.0/4.5**、**Sand.ai MAGI-2**、**Wan 2.2 VACE**（自动消费 Blender 精确 Z-Depth）或 **Runway Gen-4.5**。<br>• **本地 GPU**：本地 `MiniMax-H3 Ref2VA` *(推荐默认)* 或 `SolarRenderer` *(更强 3D 控形)*。 | **0 视频 API、0 显卡也能跑**：`auto` 自动输出 **`export_pack/`**（`edited_whitemodel.mp4` + `first_frame.png` + `prompt_ready.txt`），拖进 **海螺 H3 / 即梦（Seedance 2.5）/ 可灵 / HappyWan 网页版** 即可出片。 |
 
@@ -128,7 +128,7 @@ vecode edit input.mp4 "Now push the camera in slowly during the second half" --f
 
 ## 💡 选型建议与进阶文档
 
-- 🧠 **强 Agent 建议跳过 MAVE**：使用强多模态 Agent（**GPT-6.3 Astra**、Claude Opus、Gemini Pro）时，直接让 Agent 建粗白模通常更快更干净；使用轻量 Agent（**DeepSeek-V4.1-Flash**）或批量跑 Benchmark 时再装 MAVE。
+- 🧠 **什么时候需要 MAVE**：使用 **`GPT-6.3 Astra`**、Claude Opus、Gemini Pro 这类 3D 空间建模能力强的 Agent 时，通常**不需要 MAVE**，直接让 Agent 写 Blender 代码建白模更快更干净；使用 3D 建模能力较弱的 Agent（如 **`DeepSeek-V4.1-Flash`**）或批量跑 Benchmark 时再装 MAVE。
 - 🎥 **视频渲染器选择**：综合画质默认推荐原生 **`MiniMax-H3 Ref2VA`**（本地 `h3` / 云端 `h3-api`）；对 3D 几何、精确运镜或刚体物理要求极严时切 **`SolarRenderer`**（`solar`，支持 `--structure-until u`）；零本地 GPU / 长视频 / 原生音效可选 **`happywan-api`**、**`seedance-api`**、**`kling-api`**、**`magi2-api`** 或 **`wan-vace-api`**。
 - 💰 **省卡省钱技巧**：复杂编辑先加 `--inner-only` 在笔记本 CPU 调好 3D 运动和首帧，满意后再 `vecode render-last <run_dir>`。
 - 📖 **完整参考文档**：

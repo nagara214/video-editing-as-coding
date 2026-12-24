@@ -30,9 +30,9 @@
 
 ## ❓ Why `vecode`?
 
-> *"If I already have MiniMax H3, Seedance 2.5, Kling 4, or HappyWan, why don't I just prompt them directly?"*
+> *"Modern video models like MiniMax H3, Seedance 2.5, Kling 4, and HappyWan are already strong — why go through 3D Blender code instead of prompting them directly?"*
 
-Because **pixel-space video models have no 3D coordinate system, no physics engine, and no debugger** — they pack every edit into a single opaque forward pass. **`vecode` decouples *reasoning* from *rendering*** so each model does what it is actually best at:
+Because **pixel-space video models have no 3D coordinate system, no physics engine, and no debugger** — they pack every edit into a single opaque forward pass. **`vecode` decouples *reasoning* from *rendering***: your coding agent handles planning, 3D geometry, camera trajectories, physics, and debugging in Blender Python, while the video model focuses purely on rendering photorealistic pixels.
 
 | Capability | Direct Pixel Video Model | With **`vecode`** *(3D Scene Code + Same Renderer)* |
 |---|---|---|
@@ -41,7 +41,7 @@ Because **pixel-space video models have no 3D coordinate system, no physics engi
 | 🎱 **Physics & Cause-and-Effect Reasoning** | Hallucinates trajectories, intersections, or gravity | Simulated & baked in Blender's 3D physics engine before rendering pixels |
 | 🔁 **Verification, Debugging & Multi-Turn Edits** | One-shot lottery; chained edits accumulate pixel drift | Inspects `Src vs. Out` contact sheets, debugs code, and compiles multi-turn IR in **one** render pass |
 
-On the **exact same `MiniMax-H3` video backbone**, shifting editing into 3D scene code raises CoVEBench **Instruction Following (IFS) from `78.7 → 95.7`**, **Unedited Preservation (UAS) from `62.0 → 83.9`**, and **Visual Quality (VQR) from `4.11 → 4.45`**. Every future upgrade to coding agents or video renderers makes `vecode` stronger automatically.
+On the **exact same `MiniMax-H3` video backbone**, pairing `vecode` with **`DeepSeek-V4.1-Flash`** raises CoVEBench **Instruction Following (IFS) from `78.7 → 95.7`**, **Unedited Preservation (UAS) from `62.0 → 83.9`**, and **Visual Quality (VQR) from `4.11 → 4.45`**. Switching to stronger coding agents (such as **`GPT-6.3 Astra`**) or newer video renderers pushes these gains even further.
 
 ---
 
@@ -52,7 +52,7 @@ On the **exact same `MiniMax-H3` video backbone**, shifting editing into 3D scen
 
 | Stage | What You Provide | Without It (Zero-Setup Behavior) |
 |---|---|---|
-| 🧊 **1. 3D Scene Lifting**<br><sub>video → `scene.blend`</sub> | • **Default (0 extra install)**: Your coding agent inspects source frames and writes Blender code to build a coarse white-model directly.<br>• **Optional — [MAVE](https://arxiv.org/abs/2611.22464)**: An open-source video-to-Blender 3D reconstruction pipeline (camera + human/object 3D tracking), helpful for lighter agents (e.g. DeepSeek-V4.1-Flash), complex footage, or benchmarks ([setup](docs/benchmarks.md)). | `auto` announces MAVE is not installed and runs direct agent modeling. Passing `--recon-backend mave` explicitly errors with setup instructions. |
+| 🧊 **1. 3D Scene Lifting**<br><sub>video → `scene.blend`</sub> | • **Default (0 extra install)**: Your coding agent inspects source frames and writes Blender code to build a coarse white-model directly.<br>• **Optional — [MAVE](https://arxiv.org/abs/2611.22464)**: An open-source video-to-Blender 3D reconstruction pipeline (camera + human/object 3D tracking). Recommended when your agent has weaker 3D modeling ability (e.g. `DeepSeek-V4.1-Flash`), for complex footage, or for benchmarks; **not needed** with strong multimodal agents like **`GPT-6.3 Astra`** ([setup](docs/benchmarks.md)). | `auto` announces MAVE is not installed and runs direct agent modeling. Passing `--recon-backend mave` explicitly errors with setup instructions. |
 | 🎨 **2. First-Frame Editing**<br><sub>only when frame 0 changes</sub> | • **Agents with built-in image tools** (Antigravity, Codex, or an image MCP) → **nothing extra needed** (`native`).<br>• **Code-only agents** (DeepSeek / DSH, Claude Code, ZCode, etc.) → 1 cloud image API key *or* local open weights (`MiniMax-H3-Image`, `Qwen-Image-2.1`, `FLUX.2-dev`). | Motion/camera-only edits reuse `orig_first.png` directly. If frame 0 changes with no image backend, `vecode` saves `export_pack/first_frame_prompt.txt` so you can edit `orig_first.png` in any web tool and drop it back as `edited_first.png`. |
 | 🎬 **3. Final Video Rendering**<br><sub>white-model + first frame → MP4</sub> | • **Cloud API (0 local GPU)**: 1 video API key — **MiniMax H3**, **Alibaba HappyWan**, **ByteDance Seedance 2.5**, **Kling 4.0/4.5**, **Sand.ai MAGI-2**, **Wan 2.2 VACE** (exact Blender Z-depth), or **Runway Gen-4.5**.<br>• **Local GPU**: Local `MiniMax-H3 Ref2VA` *(recommended default)* or `SolarRenderer` *(stricter 3D control)*. | **Works even with 0 video API keys & 0 GPU**: `auto` outputs **`export_pack/`** (`edited_whitemodel.mp4` + `first_frame.png` + `prompt_ready.txt`) ready to drag into **Hailuo H3 / Jimeng (Seedance 2.5) / Kling / HappyWan** web apps. |
 
@@ -128,7 +128,7 @@ Every run automatically outputs an interactive split-curtain **`report.html`** (
 
 ## 💡 Practical Tips & Docs
 
-- 🧠 **Strong agent vs. MAVE**: With strong frontier agents (**GPT-6.3 Astra**, Claude Opus, Gemini Pro), skip MAVE (`--recon-backend agent-direct` or Skill mode) for faster, cleaner white-models. Use MAVE with lighter agents (**DeepSeek-V4.1-Flash**) or large benchmarks.
+- 🧠 **When to use MAVE**: With strong multimodal modeling agents (**`GPT-6.3 Astra`**, Claude Opus, Gemini Pro), you generally **do not need MAVE** — direct agent white-model building (`--recon-backend agent-direct` or Skill mode) is faster and cleaner. Install MAVE when using agents with weaker 3D modeling ability (**`DeepSeek-V4.1-Flash`**) or running large-scale benchmarks.
 - 🎥 **Choosing a renderer**: Default to native **`MiniMax-H3 Ref2VA`** (`h3` local / `h3-api` cloud) for best overall photorealism; switch to **`SolarRenderer`** (`solar`, `--structure-until u`) when strict 3D geometry, camera trajectories, or rigid physics matter most; pick **`happywan-api`**, **`seedance-api`**, **`kling-api`**, **`magi2-api`**, or **`wan-vace-api`** for zero-GPU / long-clip / native-audio workflows.
 - 💰 **Save credits**: Run `--inner-only` first to iterate on 3D motion & first frames on a laptop CPU, then run `vecode render-last <run_dir>`.
 - 📖 **Full Documentation**:
