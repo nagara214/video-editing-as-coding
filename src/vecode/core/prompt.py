@@ -189,6 +189,8 @@ def build_edit_prompt(
     refs: list[str] | None = None,
     inner_only: bool = False,
     needs_depth_pass: bool = False,
+    keep_audio: bool = False,
+    native_audio: bool = False,
 ) -> str:
     source_prompt_line = f"\n- Original Video Description: {source_prompt.strip()}" if (source_prompt.strip() and not hide_target_prompt) else ""
     target_prompt_line = f"\n- Target Video Description: {target_prompt.strip()}" if (target_prompt.strip() and not hide_target_prompt) else ""
@@ -233,6 +235,10 @@ def build_edit_prompt(
             "and you still have render budget left, diagnose why, go back to the inner loop to revise `.blend` / first frame / caption / parameters, "
             "and call the video renderer one final time."
         )
+        audio_flags = (
+            (" \\\n     --keep-audio" if keep_audio else "")
+            + (" \\\n     --native-audio" if native_audio else "")
+        )
         u_guidance = build_structure_until_guidance(renderer, default_structure_until)
         render_tool_section = (
             f"4. **Neural Video Renderer Backend** (hard-capped at `{max_renders}` calls total; backend=`{renderer}`):\n"
@@ -250,7 +256,7 @@ def build_edit_prompt(
             f"     --structure-until {default_u_str} \\\n"
             f"     --steps {render_steps} \\\n"
             "     --seed 0 \\\n"
-            f"     --max-renders {max_renders} \\\n"
+            f"     --max-renders {max_renders}{audio_flags} \\\n"
             '     --reason "<short rationale for parameters / retry>"\n'
             "   ```\n"
             "   Optional `--refs` passes free subject/style reference images directly to the video renderer (labeled `<Picture 1>`, `<Picture 2>`, ... in `caption.json`).\n"

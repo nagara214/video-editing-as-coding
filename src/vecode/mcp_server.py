@@ -1,11 +1,12 @@
-"""Zero-dependency stdio MCP Server (`vecode-mcp`) exposing the 5 core Video Editing as Coding tools.
+"""Zero-dependency stdio MCP Server (`vecode-mcp`) exposing the 6 core Video Editing as Coding tools.
 
 Works out of the box with any MCP-compatible client (Antigravity, Claude Desktop, Claude Code,
 Cursor, Codex, DSH, ZCode, OpenCode) without extra dependencies:
   - `inspect_scene`:      Dump `.blend` objects, bboxes, camera samples, and keyframes to `scene_info.json`
-  - `render_whitemodel`:  Headless Blender 4.5 render `.blend` -> `edited_whitemodel.mp4` + frame0 (+ optional depth)
-  - `edit_first_frame`:   Edit frame 0 via local MiniMax-H3-Image / Qwen-Image-2.1 or optional cloud APIs
-  - `render_video`:       Invoke neural renderer (default `h3`, or `solar`, `h3-api`, `seedance-api`, `kling-api`, `wan-r2v-api`, `wan-vace-api`, `runway-api`, `custom-cmd`) with budget cap + `Src vs. Out` sheet
+  - `render_whitemodel`:  Headless Blender 4.5+ render `.blend` -> `edited_whitemodel.mp4` + frame0 (+ optional depth)
+  - `edit_first_frame`:   Edit frame 0 via local MiniMax-H3-Image / Qwen-Image-2.1 / FLUX.2 or cloud APIs
+  - `render_video`:       Invoke neural renderer (default `h3`, or `solar`, `h3-api`, `happywan-api`, `magi2-api`, `seedance-api`, `kling-api`, `wan-r2v-api`, `wan-vace-api`, `runway-api`, `export-pack`, `custom-cmd`) with budget cap + `Src vs. Out` sheet
+  - `export_pack`:        Build a zero-API Web-UI handoff bundle (`export_pack/`)
   - `build_report`:       Generate interactive split-curtain `report.html` for a workspace
 """
 from __future__ import annotations
@@ -61,7 +62,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
                 "source_path": {"type": "string"},
                 "prompt": {"type": "string"},
                 "out_path": {"type": "string"},
-                "backend": {"type": "string", "enum": list(IMAGE_BACKENDS), "default": "minimax-h3-image"},
+                "backend": {"type": "string", "enum": ["auto"] + list(IMAGE_BACKENDS), "default": "minimax-h3-image"},
                 "refs": {"type": "array", "items": {"type": "string"}},
                 "seed": {"type": "integer", "default": 0},
             },
@@ -80,7 +81,8 @@ MCP_TOOLS: list[dict[str, Any]] = [
                 "structure": {"type": "string", "default": "edited_whitemodel.mp4"},
                 "first_frame": {"type": "string", "default": ""},
                 "caption_json": {"type": "string"},
-                "backend": {"type": "string", "enum": list(VIDEO_BACKENDS), "default": "h3"},
+                "backend": {"type": "string", "enum": ["auto"] + list(VIDEO_BACKENDS), "default": "h3"},
+                "depth_video": {"type": "string", "default": ""},
                 "refs": {"type": "array", "items": {"type": "string"}},
                 "structure_until": {"type": "number", "default": 1.0},
                 "steps": {"type": "integer", "default": 30},
@@ -167,6 +169,7 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             caption_json=_r(args["caption_json"]),
             backend=args.get("backend") or cfg.get("defaults", "renderer", "h3"),
             refs=[_r(r) for r in (args.get("refs") or [])],
+            depth_video=_r(args["depth_video"]) if args.get("depth_video") else None,
             structure_until=float(args.get("structure_until", 1.0)),
             steps=int(args.get("steps", 30)),
             max_renders=int(args.get("max_renders", 2)),

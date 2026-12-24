@@ -6,6 +6,7 @@ supporting up to 10 reference images and 4MP resolution, with `enable_model_cpu_
 from __future__ import annotations
 
 import re
+import sys
 import time
 from pathlib import Path
 
@@ -32,11 +33,16 @@ def run_flux2_local(
     device: str = "cuda:0",
     cfg: VecodeConfig | None = None,
 ) -> Path:
+    cfg = cfg or load_config()
+    diffusers_src = cfg.get("paths", "diffusers_src", "")
+    if diffusers_src and Path(diffusers_src).expanduser().is_dir():
+        p_src = str(Path(diffusers_src).expanduser().resolve())
+        if p_src not in sys.path:
+            sys.path.insert(0, p_src)
     import torch
     from PIL import Image
     from diffusers import Flux2Pipeline  # type: ignore
 
-    cfg = cfg or load_config()
     repo_or_dir = model_id or cfg.get("models", "flux2_model", "black-forest-labs/FLUX.2-dev")
     t0 = time.perf_counter()
 

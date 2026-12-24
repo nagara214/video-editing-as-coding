@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import time
@@ -51,7 +52,6 @@ def reconstruct_single_with_mave(
     mave_py = cfg.resolve_python("mave")
     iid = case_id or source_video.stem
     out_dir = out_dir.resolve()
-    mave_out = out_dir.parent
     out_dir.mkdir(parents=True, exist_ok=True)
     if (out_dir / "scene.blend").is_file() and (out_dir / "whitemodel.mp4").is_file():
         return out_dir
@@ -65,6 +65,8 @@ def reconstruct_single_with_mave(
         vlist = tmp_p / "list.txt"
         vlist.write_text(f"{v720}\n", encoding="utf-8")
         prep_dir = tmp_p / "prepared"
+        mave_stage_out = tmp_p / "mave_out"
+        mave_stage_out.mkdir(parents=True, exist_ok=True)
         env_m = _mave_env(mave_pipe, gpu)
         env_obs = dict(env_m)
         env_obs.pop("CUDA_VISIBLE_DEVICES", None)
@@ -83,16 +85,23 @@ def reconstruct_single_with_mave(
             "--model", model,
             "--gpu", str(gpu),
             "--data-root", str(prep_dir),
-            "--out-root", str(mave_out),
+            "--out-root", str(mave_stage_out),
             "--target", str(mave_target),
             "--limit", str(mave_limit),
         ], env=env_m, check=True)
 
+        produced = mave_stage_out / iid
+        if (produced / "scene.blend").is_file() and (produced / "whitemodel.mp4").is_file():
+            for child in produced.iterdir():
+                dst = out_dir / child.name
+                if dst.exists():
+                    if dst.is_dir():
+                        shutil.rmtree(dst)
+                    else:
+                        dst.unlink()
+                shutil.move(str(child), str(dst))
+
     if not ((out_dir / "scene.blend").is_file() and (out_dir / "whitemodel.mp4").is_file()):
-        # Move if MAVE wrote under mave_out/<iid>
-        alt = mave_out / iid
-        if alt.resolve() != out_dir and (alt / "scene.blend").is_file():
-            return alt
         raise RuntimeError(f"MAVE did not produce scene.blend + whitemodel.mp4 in {out_dir}")
     return out_dir
 

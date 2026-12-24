@@ -263,7 +263,7 @@ def load_config(config_path: str | Path | None = None) -> VecodeConfig:
                 merged[section][key] = val
                 break
 
-    # Numeric env overrides
+    # Numeric / boolean env overrides
     for ename, key, caster in (
         ("RENDER_VIDEO_MAX_CALLS", "max_renders", int),
         ("EDIT_FIRST_MAX_CALLS", "max_image_edits", int),
@@ -277,5 +277,13 @@ def load_config(config_path: str | Path | None = None) -> VecodeConfig:
                 merged["defaults"][key] = caster(val)
             except ValueError:
                 pass
+
+    for ename, key in (
+        ("VECODE_KEEP_AUDIO", "keep_audio"),
+        ("VECODE_NATIVE_AUDIO", "native_audio"),
+    ):
+        val = os.environ.get(ename)
+        if val is not None and val != "":
+            merged["defaults"][key] = val.strip().lower() in ("1", "true", "yes", "on")
 
     return VecodeConfig(data=merged, repo_root=repo_root, config_file=loaded_file)

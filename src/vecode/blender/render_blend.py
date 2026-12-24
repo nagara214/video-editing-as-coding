@@ -44,7 +44,7 @@ def render_blend_to_mp4(
     height: int | None = None,
     fps: float | None = None,
     out_depth_mp4: str | Path | None = None,
-    gpu: str = "0",
+    gpu: str = "",
     samples: int | None = None,
     prefer_mave_script: bool = False,
     cfg: VecodeConfig | None = None,
@@ -155,7 +155,7 @@ def main() -> None:
     ap.add_argument("--height", type=int, default=0)
     ap.add_argument("--fps", type=float, default=0.0)
     ap.add_argument("--samples", type=int, default=0, help="Optional Cycles sample count override")
-    ap.add_argument("--gpu", default="0")
+    ap.add_argument("--gpu", default="", help="Optional CUDA GPU index override (empty preserves inherited CUDA_VISIBLE_DEVICES)")
     args = ap.parse_args()
 
     render_blend_to_mp4(

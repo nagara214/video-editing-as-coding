@@ -106,8 +106,10 @@ def run_edit_case(
                 staged_refs.append(str(dst.relative_to(work_dir)))
 
     py_cmd = sys.executable
+    local_img_backends = ("minimax-h3-image", "minimax_h3_image", "qwen-image-2.1", "qwen", "flux2")
+    img_py = cfg.resolve_python("sr") if image_backend in local_img_backends else py_cmd
     render_blend_cmd = f"{py_cmd} -m vecode.blender.render_blend"
-    edit_first_cmd = f"{py_cmd} -m vecode.image_editors"
+    edit_first_cmd = f"{img_py} -m vecode.image_editors"
     render_video_cmd = f"{py_cmd} -m vecode.renderers"
 
     prompt = build_edit_prompt(
@@ -134,6 +136,8 @@ def run_edit_case(
         refs=staged_refs,
         inner_only=inner_only,
         needs_depth_pass=(renderer == "wan-vace-api"),
+        keep_audio=keep_audio,
+        native_audio=native_audio,
     )
     prompt_file = work_dir / "edit_agent_v1_prompt.txt"
     prompt_file.write_text(prompt, encoding="utf-8")
@@ -165,6 +169,8 @@ def run_edit_case(
     env["RENDER_VIDEO_SP_SIZE"] = str(max(1, int(sp_size)))
     env["VECODE_RENDERER"] = renderer
     env["VECODE_IMAGE_BACKEND"] = image_backend
+    env["VECODE_KEEP_AUDIO"] = "1" if keep_audio else "0"
+    env["VECODE_NATIVE_AUDIO"] = "1" if native_audio else "0"
     if custom_render_cmd:
         env["VECODE_RENDER_CMD"] = custom_render_cmd
     if custom_image_cmd:
@@ -202,7 +208,8 @@ def run_edit_case(
         wm_out = work_dir / "edited_whitemodel.mp4"
         if not wm_out.is_file():
             raise RuntimeError(f"[v1][{renderer}] {cid} did not produce edited_whitemodel.mp4; see {log_path}")
-        shutil.copy2(wm_out, final_out)
+        if wm_out.resolve() != final_out.resolve():
+            shutil.copy2(wm_out, final_out)
         chosen = wm_out
         used_fallback_render = False
         from vecode.export_pack import build_export_pack
@@ -247,6 +254,7 @@ def run_edit_case(
                 max_renders=max(1, max_renders),
                 sp_size=sp_size,
                 device="cuda:0",
+                gpu=str(gpu),
                 reason="fallback_after_agent_exit",
                 keep_audio=keep_audio,
                 native_audio=native_audio,
@@ -261,7 +269,8 @@ def run_edit_case(
         if chosen is None:
             raise RuntimeError(f"[v1] {cid} produced no final video (rc={rc}, timed_out={timed_out}); see {log_path}")
 
-        shutil.copy2(chosen, final_out)
+        if chosen.resolve() != final_out.resolve():
+            shutil.copy2(chosen, final_out)
         for c in calls:
             src_r = Path(c["mp4_path"])
             if src_r.is_file():
@@ -343,7 +352,13 @@ def render_last_run(
         if "free_caption" in ed:
             cap_p.write_text(json.dumps(ed["free_caption"], indent=2, ensure_ascii=False), encoding="utf-8")
 
-    backend = renderer or meta.get("renderer") or cfg.get("defaults", "renderer", "h3")
+    raw_backend = renderer or meta.get("renderer") or ""
+    if not raw_backend or raw_backend in ("auto", "export-pack"):
+        from vecode.preflight import resolve_runtime_plan
+
+        backend = resolve_runtime_plan(renderer="auto", has_existing_blend=True, cfg=cfg).renderer
+    else:
+        backend = raw_backend
     u = structure_until if structure_until is not None else (
         float(meta.get("default_structure_until", 0.5)) if backend in ("solar", "solar-4step") else 1.0
     )

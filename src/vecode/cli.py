@@ -260,12 +260,12 @@ def build_parser() -> argparse.ArgumentParser:
     rb.add_argument("--out-frame0", default="edited_blockout_f0.png")
     rb.add_argument("--out-depth-mp4", default="")
     rb.add_argument("--samples", type=int, default=0)
-    rb.add_argument("--gpu", default="0")
+    rb.add_argument("--gpu", default="")
 
     # 5. render-last
     rl = sub.add_parser("render-last", help="Trigger neural video rendering on an existing --inner-only or previous run directory.")
     rl.add_argument("run_dir")
-    rl.add_argument("--renderer", default="", choices=("",) + VIDEO_BACKENDS)
+    rl.add_argument("--renderer", default="", choices=("", "auto") + VIDEO_BACKENDS)
     rl.add_argument("--structure-until", type=float, default=None)
     rl.add_argument("--steps", type=int, default=0)
     rl.add_argument("--seed", type=int, default=0)

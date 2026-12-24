@@ -638,7 +638,8 @@ def render_via_api(
 
         elif backend == "magi2-api":
             provider = cfg.get("api", "magi2_provider", "auto")
-            use_fal = provider == "fal" or (provider == "auto" and not os.environ.get("MAGI_API_KEY") and bool(os.environ.get("FAL_KEY")))
+            has_direct_magi = bool(os.environ.get("MAGI_API_KEY") or os.environ.get("WAVESPEED_API_KEY"))
+            use_fal = provider == "fal" or (provider == "auto" and not has_direct_magi and bool(os.environ.get("FAL_KEY")))
             struct_url = upload_media_asset(structure_video, cfg, prefer_fal=use_fal) if use_structure else None
             first_url = upload_media_asset(first_frame, cfg, prefer_fal=use_fal) if first_frame.is_file() else None
             ref_urls = [upload_media_asset(r, cfg, prefer_fal=use_fal) for r in refs]

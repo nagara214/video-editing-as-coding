@@ -50,6 +50,10 @@ def edit_first_frame(
 ) -> Path:
     cfg = cfg or load_config()
     norm = backend.strip().lower()
+    if norm == "auto":
+        from vecode.preflight import resolve_runtime_plan
+
+        norm = resolve_runtime_plan(image_backend="auto", has_existing_blend=True, cfg=cfg).image_backend
     if norm == "native":
         raise RuntimeError(
             "Image backend is set to `native`: use your host agent's built-in image editing/generation tool "
@@ -137,7 +141,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--refs", nargs="*", default=[], help="Optional extra reference image(s)")
     ap.add_argument("--prompt", required=True, help="Detailed English editing instruction")
     ap.add_argument("--out", required=True, help="Output edited first frame path (PNG)")
-    ap.add_argument("--backend", default=cfg.get("defaults", "image_backend", "minimax-h3-image"), choices=IMAGE_BACKENDS)
+    ap.add_argument("--backend", default=cfg.get("defaults", "image_backend", "minimax-h3-image"), choices=("auto",) + IMAGE_BACKENDS)
     ap.add_argument("--min-area", type=int, default=4194304)
     ap.add_argument("--steps", type=int, default=40, help="Inference steps for Qwen-Image-2.1 (default 40)")
     ap.add_argument("--true-cfg-scale", type=float, default=1.0, help="CFG scale for Qwen-Image-2.1 (>1 enables negative prompt)")

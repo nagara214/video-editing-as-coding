@@ -69,9 +69,12 @@ def _run_local_h3(
     include_source_ref: bool,
     render_log: Path,
     cfg: VecodeConfig,
+    gpu: str | None = None,
 ) -> None:
     py_bin = Path(cfg.resolve_python("sr"))
     env = dict(os.environ)
+    if gpu is not None and gpu != "":
+        env["CUDA_VISIBLE_DEVICES"] = str(gpu)
     env["PYTHONNOUSERSITE"] = "1"
     env["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
     for k in ("RANK", "WORLD_SIZE", "LOCAL_RANK", "MASTER_ADDR", "MASTER_PORT"):
@@ -132,18 +135,22 @@ def _run_local_solar(
     device: str,
     render_log: Path,
     cfg: VecodeConfig,
+    gpu: str | None = None,
 ) -> None:
     py_bin = Path(cfg.resolve_python("sr"))
     env = dict(os.environ)
+    if gpu is not None and gpu != "":
+        env["CUDA_VISIBLE_DEVICES"] = str(gpu)
     env["PYTHONNOUSERSITE"] = "1"
     env["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
     for k in ("RANK", "WORLD_SIZE", "LOCAL_RANK", "MASTER_ADDR", "MASTER_PORT"):
         env.pop(k, None)
 
+    effective_struct = struct_mp4 if struct_mp4.is_file() else src_mp4
     common_args = [
         "--id", f"{case_id}_r{call_idx}",
         "--source-video", str(src_mp4),
-        "--structure", str(struct_mp4),
+        "--structure", str(effective_struct),
         "--first", str(first_png),
         "--free-caption-json", str(cap_tmp),
         "--out-dir", str(tmp_out),
@@ -197,6 +204,7 @@ def invoke_render_video(
     max_renders: int = 2,
     sp_size: int = 1,
     device: str = "cuda:0",
+    gpu: str | None = None,
     reason: str = "",
     include_source_ref: bool = False,
     keep_audio: bool = False,
@@ -205,6 +213,10 @@ def invoke_render_video(
     cfg: VecodeConfig | None = None,
 ) -> dict[str, Any]:
     cfg = cfg or load_config()
+    if backend == "auto":
+        from vecode.preflight import resolve_runtime_plan
+
+        backend = resolve_runtime_plan(renderer="auto", has_existing_blend=True, cfg=cfg).renderer
     work_dir = work_dir.resolve()
     renders_dir = work_dir / "renders"
     renders_dir.mkdir(parents=True, exist_ok=True)
@@ -270,7 +282,7 @@ def invoke_render_video(
                 case_id=case_id, call_idx=call_idx, src_mp4=source_video, struct_mp4=structure,
                 first_png=first_frame, ref_paths=[str(r) for r in refs], cap_tmp=cap_tmp,
                 out_mp4=out_mp4, u=u, steps=steps, seed=seed, sp_size=sp_size, device=device,
-                include_source_ref=include_source_ref, render_log=render_log, cfg=cfg,
+                include_source_ref=include_source_ref, render_log=render_log, cfg=cfg, gpu=gpu,
             )
             backend_tag = "h3_ref2va" if u > 0.001 else "h3_i2v"
         elif backend == "solar":
@@ -278,25 +290,43 @@ def invoke_render_video(
                 case_id=case_id, call_idx=call_idx, src_mp4=source_video, struct_mp4=structure,
                 first_png=first_frame, ref_paths=[str(r) for r in refs], cap_tmp=cap_tmp,
                 tmp_out=tmp_out, out_mp4=out_mp4, u=u, steps=steps, seed=seed, sp_size=sp_size,
-                device=device, render_log=render_log, cfg=cfg,
+                device=device, render_log=render_log, cfg=cfg, gpu=gpu,
             )
             backend_tag = "sr_ctrl" if u > 0.001 else "h3_i2v_rel00"
         elif backend == "solar-4step":
-            from vecode.renderers.local_solar_4step import render_4step_jobs
+            job = {
+                "id": f"{case_id}_r{call_idx}", "source_video": str(source_video),
+                "structure": str(structure if structure.is_file() else source_video),
+                "first": str(first_frame),
+                "free_caption": free_cap, "out_dir": str(tmp_out), "out_mp4": str(out_mp4),
+            }
+            sr_py = cfg.resolve_python("sr")
+            if Path(sr_py).resolve() != Path(sys.executable).resolve() or gpu:
+                m_path = tmp_out / "job_4step.json"
+                m_path.write_text(json.dumps([job], indent=2, ensure_ascii=False), encoding="utf-8")
+                env4 = dict(os.environ)
+                if gpu:
+                    env4["CUDA_VISIBLE_DEVICES"] = str(gpu)
+                env4["PYTHONNOUSERSITE"] = "1"
+                env4["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
+                with open(render_log, "w", encoding="utf-8") as lf:
+                    p4 = subprocess.run(
+                        [sr_py, "-u", "-m", "vecode.renderers.local_solar_4step",
+                         "--manifest", str(m_path), "--seed", str(seed), "--device", device],
+                        env=env4, stdout=lf, stderr=subprocess.STDOUT, check=False,
+                    )
+                if p4.returncode != 0 or not out_mp4.is_file() or out_mp4.stat().st_size < 10_000:
+                    tail = render_log.read_text(errors="replace")[-1200:]
+                    raise RuntimeError(f"local_solar_4step failed (rc={p4.returncode}):\n{tail}")
+            else:
+                from vecode.renderers.local_solar_4step import render_4step_jobs
 
-            render_4step_jobs(
-                [{
-                    "id": f"{case_id}_r{call_idx}", "source_video": str(source_video),
-                    "structure": str(structure), "first": str(first_frame),
-                    "free_caption": free_cap, "out_dir": str(tmp_out), "out_mp4": str(out_mp4),
-                }],
-                seed=seed, device=device, cfg=cfg,
-            )
+                render_4step_jobs([job], seed=seed, device=device, cfg=cfg)
             backend_tag = "sr_distill_4"
         else:
             extra_meta = render_via_api(
                 backend=backend, source_video=source_video, structure_video=structure,
-                first_frame=first_frame, free_caption=free_caption, out_mp4=out_mp4,
+                first_frame=first_frame, free_caption=free_cap, out_mp4=out_mp4,
                 refs=refs, depth_video=depth_video, structure_until=u, steps=steps, seed=seed,
                 native_audio=native_audio, custom_cmd=custom_cmd, cfg=cfg,
             )
@@ -307,10 +337,18 @@ def invoke_render_video(
         shutil.rmtree(tmp_out, ignore_errors=True)
 
     # Optional: mux original audio back onto silent video renders
+    # (fall back to run_meta.json's unstripped source_video when source_720p.mp4 has no audio track)
     muxed_audio = False
     if keep_audio and not extra_meta.get("native_audio", False):
         try:
-            muxed_audio = mux_source_audio(out_mp4, source_video, cfg=cfg)
+            audio_src = source_video
+            if not probe_video(audio_src, cfg).get("has_audio"):
+                meta_p = work_dir / "run_meta.json"
+                if meta_p.is_file():
+                    orig_raw = (json.loads(meta_p.read_text(encoding="utf-8")) or {}).get("source_video")
+                    if orig_raw and Path(orig_raw).is_file():
+                        audio_src = Path(orig_raw)
+            muxed_audio = mux_source_audio(out_mp4, audio_src, cfg=cfg)
         except Exception as e:
             extra_meta["keep_audio_warn"] = str(e)
 
@@ -368,7 +406,7 @@ def invoke_render_video(
 def main(argv: list[str] | None = None) -> None:
     cfg = load_config()
     ap = argparse.ArgumentParser(description="Callable neural video renderer tool with budget cap and Src vs Out verification sheet.")
-    ap.add_argument("--backend", default=cfg.get("defaults", "renderer", "h3"), choices=VIDEO_BACKENDS)
+    ap.add_argument("--backend", default=cfg.get("defaults", "renderer", "h3"), choices=("auto",) + VIDEO_BACKENDS)
     ap.add_argument("--work-dir", default=".")
     ap.add_argument("--case-id", default="case")
     ap.add_argument("--source-video", required=True)

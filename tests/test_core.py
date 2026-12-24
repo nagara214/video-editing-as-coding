@@ -361,3 +361,154 @@ def test_preflight_explicit_no_silent_downgrade_and_1key_pairing(monkeypatch, tm
     assert Path(ep["prompt_ready"]).is_file()
     txt = Path(ep["prompt_ready"]).read_text(encoding="utf-8")
     assert "Seedance 2.5" in txt and "MiniMax Hailuo H3" in txt and "<Video 1>" in txt
+
+    # Strict validation for explicit solar-4step & explicit image backends
+    with pytest.raises(RuntimeError, match="Explicit `--renderer solar-4step`"):
+        resolve_runtime_plan(renderer="solar-4step")
+    with pytest.raises(RuntimeError, match="Explicit `--image-backend openai-image-api`"):
+        resolve_runtime_plan(image_backend="openai-image-api")
+    with pytest.raises(RuntimeError, match="Explicit `--image-backend minimax-h3-image`"):
+        resolve_runtime_plan(image_backend="minimax-h3-image")
+
+
+def test_invoke_render_video_api_path_and_inner_only_same_dir_and_render_last(monkeypatch, tmp_path: Path):
+    """Regression test for:
+      - invoke_render_video API branch (`free_cap` NameError fix)
+      - keep_audio fallback to unstripped source_video in run_meta.json
+      - run_edit_case `--inner-only` / `export-pack` when work_dir == render_case_dir (SameFileError fix)
+      - render_last_run auto-resolving out of `export-pack` when an API key is later configured
+      - audio flags propagation via config & prompt
+      - aggregate_telemetry per-category calculation
+    """
+    from vecode.core.harness import render_last_run, run_edit_case
+    from vecode.core.telemetry import aggregate_telemetry
+    import vecode.core.harness as harness_mod
+    import vecode.renderers as renderers_mod
+
+    cfg = load_config()
+    orig_mp4 = tmp_path / "orig_with_audio.mp4"
+    orig_mp4.write_bytes(b"\x00" * 16_000)
+    src_mp4 = tmp_path / "src_silent.mp4"
+    src_mp4.write_bytes(b"\x00" * 16_000)
+    struct_mp4 = tmp_path / "edited_whitemodel.mp4"
+    struct_mp4.write_bytes(b"\x00" * 16_000)
+    first_png = tmp_path / "orig_first.png"
+    first_png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 64)
+
+    def _fake_probe(p, cfg=None):
+        has_aud = Path(p).name == "orig_with_audio.mp4"
+        return {"width": 1280, "height": 720, "fps": 24.0, "nb_frames": 24, "duration": 1.0, "r_frame_rate": "24/1", "has_audio": has_aud}
+
+    monkeypatch.setattr(renderers_mod, "probe_video", _fake_probe)
+    monkeypatch.setattr(renderers_mod, "make_compare_sheet", lambda s, t, out, **kw: (Path(out).write_bytes(b"PNG"), Path(out))[1])
+    mux_sources = []
+    monkeypatch.setattr(renderers_mod, "mux_source_audio", lambda out_p, aud_p, **kw: (mux_sources.append(Path(aud_p)), True)[1])
+
+    # 1. Test invoke_render_video -> render_via_api dispatch (verifies free_cap passed properly + keep_audio run_meta fallback)
+    wdir = tmp_path / "api_run"
+    wdir.mkdir()
+    (wdir / "run_meta.json").write_text(json.dumps({"source_video": str(orig_mp4)}), encoding="utf-8")
+    cap_json = wdir / "caption.json"
+    cap_json.write_text(json.dumps({
+        "summary": "Blue screen turns red.",
+        "detailed_description": "[Shot 1] Starts cleanly from the first frame.",
+    }), encoding="utf-8")
+
+    captured = {}
+
+    def _fake_render_via_api(**kwargs):
+        captured.update(kwargs)
+        Path(kwargs["out_mp4"]).write_bytes(src_mp4.read_bytes())
+        return {"provider": "mock-api", "native_audio": False}
+
+    monkeypatch.setattr(renderers_mod, "render_via_api", _fake_render_via_api)
+    resp = invoke_render_video(
+        work_dir=wdir,
+        case_id="api_case",
+        source_video=src_mp4,
+        structure=struct_mp4,
+        first_frame=first_png,
+        caption_json=cap_json,
+        backend="h3-api",
+        max_renders=2,
+        keep_audio=True,
+        cfg=cfg,
+    )
+    assert resp["ok"] is True
+    assert captured["free_caption"]["summary"] == "Blue screen turns red."
+    assert resp["keep_audio"] is True
+    assert mux_sources == [orig_mp4]
+    assert Path(resp["mp4_path"]).is_file()
+    assert Path(resp["sheet_path"]).is_file()
+
+    # 2. Test run_edit_case with work_dir == render_case_dir & inner_only=True (catches SameFileError!)
+    same_dir = tmp_path / "same_dir_run"
+    same_dir.mkdir()
+    fake_blend = tmp_path / "scene.blend"
+    fake_blend.write_bytes(b"BLENDER_DUMMY")
+
+    monkeypatch.setattr(harness_mod, "ensure_720p", lambda s, d, cfg=None: (Path(d).write_bytes(src_mp4.read_bytes()), Path(d))[1])
+    monkeypatch.setattr(harness_mod, "extract_first_frame", lambda s, d, cfg=None: (Path(d).write_bytes(first_png.read_bytes()), Path(d))[1])
+    monkeypatch.setattr(harness_mod, "make_single_sheet", lambda s, d, cfg=None: (Path(d).write_bytes(b"PNG"), Path(d))[1])
+    monkeypatch.setattr(harness_mod, "probe_video", _fake_probe)
+    monkeypatch.setattr(harness_mod, "inspect_blend", lambda b, out, cfg=None: (Path(out).write_text("{}", encoding="utf-8"), Path(out))[1])
+
+    def _fake_agent_session(**kwargs):
+        wd = Path(kwargs["work_dir"])
+        (wd / "edited_whitemodel.mp4").write_bytes(struct_mp4.read_bytes())
+        (wd / "caption.json").write_text(cap_json.read_text(encoding="utf-8"), encoding="utf-8")
+        (wd / "edit_result.json").write_text(json.dumps({
+            "case_id": "same_case",
+            "final_video_path": str(wd / "edited_whitemodel.mp4"),
+            "free_caption": json.loads(cap_json.read_text(encoding="utf-8")),
+        }), encoding="utf-8")
+        return 0, False, 1.2
+
+    monkeypatch.setattr(harness_mod, "run_agent_session", _fake_agent_session)
+    out_p = run_edit_case(
+        case={"case_id": "same_case", "edit_prompt": "Test inner only"},
+        scene_blend=fake_blend,
+        orig_whitemodel=struct_mp4,
+        work_dir=same_dir,
+        render_case_dir=same_dir,
+        source_video=orig_mp4,
+        renderer="export-pack",
+        image_backend="manual",
+        inner_only=True,
+        keep_audio=True,
+        native_audio=True,
+        cfg=cfg,
+    )
+    assert out_p == (same_dir / "edited_whitemodel.mp4")
+    assert (same_dir / "export_pack" / "prompt_ready.txt").is_file()
+    assert (same_dir / "report.html").is_file()
+    assert (same_dir / "telemetry_v1.json").is_file()
+
+    # 3. Test render_last_run auto-resolving out of `export-pack` once MINIMAX_API_KEY is set
+    monkeypatch.setenv("MINIMAX_API_KEY", "test_key_later")
+    monkeypatch.delenv("MINIMAX_H3_DIR", raising=False)
+    monkeypatch.setattr(harness_mod, "invoke_render_video", lambda **kw: {"ok": True, "backend": kw["backend"], "mp4_path": str(src_mp4)})
+    rl = render_last_run(same_dir, cfg=cfg)
+    assert rl["ok"] is True
+    assert rl["backend"] == "h3-api"
+
+    # 4. Test audio env var parsing + prompt audio flags + telemetry per-category aggregation
+    monkeypatch.setenv("VECODE_KEEP_AUDIO", "1")
+    monkeypatch.setenv("VECODE_NATIVE_AUDIO", "true")
+    cfg_aud = load_config()
+    assert cfg_aud.get("defaults", "keep_audio") is True
+    assert cfg_aud.get("defaults", "native_audio") is True
+    p_aud = build_edit_prompt(
+        case_id="aud", edit_prompt="Edit", source_video="/tmp/s.mp4",
+        video_info={"width": 1280, "height": 720, "nb_frames": 24, "duration": 1.0, "r_frame_rate": "24/1"},
+        work_dir="/tmp/w", blender_bin="blender", render_blend_cmd="rb",
+        edit_first_cmd="ef", render_video_cmd="rv", renderer="happywan-api",
+        keep_audio=True, native_audio=True,
+    )
+    assert "--keep-audio" in p_aud and "--native-audio" in p_aud
+
+    manifest_p = tmp_path / "manifest.json"
+    manifest_p.write_text(json.dumps([{"case_id": "same_case", "category": "camera"}]), encoding="utf-8")
+    t_agg = aggregate_telemetry(same_dir, manifest=manifest_p)
+    assert t_agg["count"] == 1
+    assert "camera" in t_agg["per_category"]

@@ -50,6 +50,14 @@ def aggregate_telemetry(render_root: str | Path, manifest: str | Path | None = N
         u1_bins[b] += 1
         u_cat[cat_map.get(r["case_id"], "all")].append(u1)
 
+    def _cat_stats(vs: list[float]) -> dict[str, Any]:
+        valid = [v for v in vs if v >= 0]
+        return {
+            "count": len(vs),
+            "mean_u1": round(statistics.mean(valid), 3) if valid else -1.0,
+            "frac_relaxed": f"{sum(v < 0.99 for v in valid)}/{len(valid)}" if valid else "0/0",
+        }
+
     return {
         "count": n,
         "avg_elapsed_min": round(statistics.mean(elapsed) / 60.0, 2) if elapsed else 0.0,
@@ -65,11 +73,7 @@ def aggregate_telemetry(render_root: str | Path, manifest: str | Path | None = N
         "picked_r1_after_retry": picked_r1_after_retry,
         "u1_bins": dict(u1_bins),
         "per_category": {
-            c: {
-                "count": len(vs),
-                "mean_u1": round(statistics.mean(valid), 3) if (valid := [v for v in vs if v >= 0]) else -1.0,
-                "frac_relaxed": f"{sum(v < 0.99 for v in valid)}/{len(valid)}" if valid else "0/0",
-            }
+            c: _cat_stats(vs)
             for c, vs in sorted(u_cat.items())
         } if cat_map else {},
     }

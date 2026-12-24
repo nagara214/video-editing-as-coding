@@ -18,6 +18,7 @@ import gc
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -378,6 +379,11 @@ def render_batch(
     import torch.distributed as dist
 
     cfg = cfg or load_config()
+    diffusers_src = cfg.get("paths", "diffusers_src", "")
+    if diffusers_src and Path(diffusers_src).expanduser().is_dir():
+        p_src = str(Path(diffusers_src).expanduser().resolve())
+        if p_src not in sys.path:
+            sys.path.insert(0, p_src)
     h3_path = h3_dir or cfg.get("models", "minimax_h3_dir")
     if not h3_path or not Path(h3_path).expanduser().is_dir():
         raise FileNotFoundError(

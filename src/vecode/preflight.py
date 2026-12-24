@@ -50,11 +50,13 @@ def resolve_runtime_plan(
     mave_ok = cfg.resolve_mave_pipeline() is not None
     local_h3_ok = _has_dir(cfg.get("models", "minimax_h3_dir", ""))
     local_solar_ok = _has_dir(cfg.get("models", "solar_root", "")) and _has_file(cfg.get("models", "solar_control_lora", "")) and local_h3_ok
+    local_solar_4step_ok = local_solar_ok and _has_file(cfg.get("models", "solar_dmd_lora", ""))
     local_h3_img_ok = _has_dir(cfg.get("models", "minimax_h3_image_dir", ""))
 
     has_minimax = bool(os.environ.get("MINIMAX_API_KEY"))
     has_dashscope = bool(os.environ.get("DASHSCOPE_API_KEY"))
     has_ark = bool(os.environ.get("ARK_API_KEY") or os.environ.get("SEEDANCE_API_KEY"))
+    has_seedream = bool(os.environ.get("ARK_API_KEY") or os.environ.get("SEEDREAM_API_KEY"))
     has_kling = bool(os.environ.get("KLING_API_KEY"))
     has_magi = bool(os.environ.get("MAGI_API_KEY") or os.environ.get("WAVESPEED_API_KEY"))
     has_fal = bool(os.environ.get("FAL_KEY"))
@@ -132,6 +134,10 @@ def resolve_runtime_plan(
             raise RuntimeError(
                 "Explicit `--renderer solar` requires `MINIMAX_H3_DIR`, `SOLAR_ROOT`, and `SOLAR_CONTROL_LORA`."
             )
+        if renderer == "solar-4step" and not local_solar_4step_ok:
+            raise RuntimeError(
+                "Explicit `--renderer solar-4step` requires `MINIMAX_H3_DIR`, `SOLAR_ROOT`, `SOLAR_CONTROL_LORA`, and `SOLAR_DMD_LORA`."
+            )
         if renderer == "h3-api" and not (has_minimax or has_fal):
             raise RuntimeError("Explicit `--renderer h3-api` requires `MINIMAX_API_KEY` or `FAL_KEY`.")
         if renderer in ("happywan-api", "wan-r2v-api") and not has_dashscope:
@@ -157,7 +163,7 @@ def resolve_runtime_plan(
         elif res_renderer == "h3-api" and has_minimax:
             res_img = "h3-image-api"
             img_note = "1-Key pairing via MINIMAX_API_KEY -> MiniMax H3-Image API"
-        elif res_renderer == "seedance-api" and has_ark:
+        elif res_renderer == "seedance-api" and has_seedream:
             res_img = "seedream-api"
             img_note = "1-Key pairing via ARK_API_KEY -> Seedream 5.5 API"
         elif res_renderer in ("happywan-api", "wan-r2v-api") and has_dashscope:
@@ -166,9 +172,9 @@ def resolve_runtime_plan(
         elif has_minimax:
             res_img = "h3-image-api"
             img_note = "MINIMAX_API_KEY detected -> MiniMax H3-Image API"
-        elif has_ark:
+        elif has_seedream:
             res_img = "seedream-api"
-            img_note = "ARK_API_KEY detected -> Seedream 5.5 API"
+            img_note = "ARK_API_KEY / SEEDREAM_API_KEY detected -> Seedream 5.5 API"
         elif has_dashscope:
             res_img = "qwen-image-2.0-api"
             img_note = "DASHSCOPE_API_KEY detected -> Qwen-Image-2.0-Pro API"
@@ -188,6 +194,24 @@ def resolve_runtime_plan(
                 "or exports `first_frame_prompt.txt` for external editing (or pass `--image-backend native` if your agent has built-in image editing)"
             )
     else:
+        # Strict validation on explicit image-backend choices (never silently downgrade!)
+        if image_backend in ("minimax-h3-image", "minimax_h3_image") and not local_h3_img_ok:
+            raise RuntimeError(
+                "Explicit `--image-backend minimax-h3-image` requires `MINIMAX_H3_IMAGE_DIR`. "
+                "Set it in env/vecode.yaml, or switch to `--image-backend native` / `--image-backend auto`."
+            )
+        if image_backend == "h3-image-api" and not has_minimax:
+            raise RuntimeError("Explicit `--image-backend h3-image-api` requires `MINIMAX_API_KEY`.")
+        if image_backend == "seedream-api" and not has_seedream:
+            raise RuntimeError("Explicit `--image-backend seedream-api` requires `ARK_API_KEY` or `SEEDREAM_API_KEY`.")
+        if image_backend == "qwen-image-2.0-api" and not has_dashscope:
+            raise RuntimeError("Explicit `--image-backend qwen-image-2.0-api` requires `DASHSCOPE_API_KEY`.")
+        if image_backend == "openai-image-api" and not has_openai:
+            raise RuntimeError("Explicit `--image-backend openai-image-api` requires `OPENAI_API_KEY`.")
+        if image_backend == "flux2-api" and not has_bfl:
+            raise RuntimeError("Explicit `--image-backend flux2-api` requires `BFL_API_KEY`.")
+        if image_backend == "gemini-image-api" and not has_gemini:
+            raise RuntimeError("Explicit `--image-backend gemini-image-api` requires `GEMINI_API_KEY` or `GOOGLE_API_KEY`.")
         res_img = image_backend
         img_note = (
             "using host agent's built-in image editing tool (no extra image API needed)"

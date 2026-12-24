@@ -7,6 +7,7 @@ block-causal multi-image conditioning supporting up to 10 reference images and n
 from __future__ import annotations
 
 import re
+import sys
 import time
 from pathlib import Path
 
@@ -44,11 +45,16 @@ def run_qwen_image_21(
     device: str = "cuda:0",
     cfg: VecodeConfig | None = None,
 ) -> Path:
+    cfg = cfg or load_config()
+    diffusers_src = cfg.get("paths", "diffusers_src", "")
+    if diffusers_src and Path(diffusers_src).expanduser().is_dir():
+        p_src = str(Path(diffusers_src).expanduser().resolve())
+        if p_src not in sys.path:
+            sys.path.insert(0, p_src)
     import torch
     from PIL import Image
     from diffusers import QwenImage21Pipeline  # type: ignore
 
-    cfg = cfg or load_config()
     repo_or_dir = model_id or cfg.get("models", "qwen_image_model", "Qwen/Qwen-Image-2.1")
     t0 = time.perf_counter()
 
