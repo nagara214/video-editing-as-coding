@@ -15,11 +15,11 @@
   <p>
     🌐 <strong>English</strong> &nbsp;|&nbsp; <a href="README_zh.md">简体中文</a>
   </p>
-
-  <br/>
-  <img src="assets/teaser.jpg" width="100%" alt="Video Editing as Coding — edit videos via 3D Blender scene programs"/>
-  <p><sub>🎬 Watch full demos &amp; drag interactive 3D white-model sliders on the <a href="https://nagara214.github.io/video-editing-as-coding/">Project Page</a>.</sub></p>
 </div>
+
+https://github.com/user-attachments/assets/32be87e6-7b69-4432-9a3d-a8649077c32c
+
+<p align="center"><sub>🎬 Watch more applications &amp; drag interactive 3D white-model sliders on the <a href="https://nagara214.github.io/video-editing-as-coding/">Project Page</a>.</sub></p>
 
 **`vecode`** lifts a video into an executable **3D Blender scene program** (`scene.blend`) plus a decoupled **first-frame image**, letting general multimodal coding agents perform complex camera, physics, layout, and appearance edits by writing, executing, and visually debugging code.
 

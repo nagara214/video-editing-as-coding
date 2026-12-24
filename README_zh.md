@@ -15,11 +15,11 @@
   <p>
     🌐 <a href="README.md">English</a> &nbsp;|&nbsp; <strong>简体中文</strong>
   </p>
-
-  <br/>
-  <img src="assets/teaser.jpg" width="100%" alt="Video Editing as Coding — 通过 3D 场景程序编辑视频"/>
-  <p><sub>🎬 前往 <a href="https://nagara214.github.io/video-editing-as-coding/">项目主页</a> 观看完整 Demo 并拖动体验交互式 3D 白模对比滑块。</sub></p>
 </div>
+
+https://github.com/user-attachments/assets/32be87e6-7b69-4432-9a3d-a8649077c32c
+
+<p align="center"><sub>🎬 前往 <a href="https://nagara214.github.io/video-editing-as-coding/">项目主页</a> 观看更多应用案例并拖动体验交互式 3D 白模对比滑块。</sub></p>
 
 **`vecode`** 将视频提升为可执行的 **3D Blender 场景程序**（`scene.blend`）与解耦的 **首帧外观图像**，让通用多模态 Coding Agent 通过写代码、运行渲染和视觉回检完成复杂运镜、物理动态、物体增删与风格编辑。
 
