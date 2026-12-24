@@ -67,7 +67,7 @@ On the **exact same `MiniMax-H3` video backbone**, pairing `vecode` with **`Deep
 ## 🚀 Quick Start
 
 ```bash
-git clone https://github.com/nagara214/video-editing-as-coding.git
+git clone --single-branch https://github.com/nagara214/video-editing-as-coding.git
 cd video-editing-as-coding
 pip install -e ".[vision,api]"   # add `,local` for local PyTorch/diffusers GPU inference
 vecode doctor                    # checks Blender, ffmpeg, GPUs, agents, weights & API keys

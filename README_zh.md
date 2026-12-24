@@ -67,7 +67,7 @@ https://github.com/user-attachments/assets/32be87e6-7b69-4432-9a3d-a8649077c32c
 ## 🚀 快速上手
 
 ```bash
-git clone https://github.com/nagara214/video-editing-as-coding.git
+git clone --single-branch https://github.com/nagara214/video-editing-as-coding.git
 cd video-editing-as-coding
 pip install -e ".[vision,api]"   # 如需本地 GPU PyTorch/diffusers 推理请追加 `,local`
 vecode doctor                    # 一键检测 Blender、ffmpeg、GPU、Agent、本地权重与 API Key
