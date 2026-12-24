@@ -1,5 +1,7 @@
 # Supported Backends & Configuration Reference
 
+<p>🌐 <strong>English</strong> &nbsp;|&nbsp; <a href="backends_zh.md">简体中文</a> &nbsp;|&nbsp; <a href="../README.md">← Back to README</a></p>
+
 All backends share the exact same two-loop 3D editing protocol and can be selected via CLI flags, `vecode.yaml` (copy from [`vecode.example.yaml`](../vecode.example.yaml)), or environment variables.
 
 Run `vecode doctor` at any time to verify which binaries, local checkpoints, agents, and API keys are ready on your machine.

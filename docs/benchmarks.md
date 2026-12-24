@@ -1,5 +1,7 @@
 # MAVE Setup & Paper Benchmark Reproduction
 
+<p>🌐 <strong>English</strong> &nbsp;|&nbsp; <a href="benchmarks_zh.md">简体中文</a> &nbsp;|&nbsp; <a href="../README.md">← Back to README</a></p>
+
 This guide covers installing **MAVE** for automated Phase 1 3D scene lifting and reproducing the benchmark experiments from *Video Editing is a Coding Problem: Editing Videos via 3D Scene Programs* ([arXiv:2612.39604](https://arxiv.org/abs/2612.39604)).
 
 ---

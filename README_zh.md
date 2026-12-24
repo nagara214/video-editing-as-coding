@@ -8,7 +8,7 @@
     <a href="https://arxiv.org/abs/2612.39604"><img src="https://img.shields.io/badge/arXiv-2612.39604-b31b1b?style=flat-square&labelColor=0b1015&logo=arxiv&logoColor=white" alt="arXiv"/></a>
     <a href="https://huggingface.co/papers/2612.39604"><img src="https://img.shields.io/badge/Hugging_Face-Paper-f59e0b?style=flat-square&labelColor=0b1015&logo=huggingface&logoColor=white" alt="Hugging Face"/></a>
     <a href="skills/video-editing-as-coding/SKILL.md"><img src="https://img.shields.io/badge/Agent_Skill_%26_MCP-Ready-8b5cf6?style=flat-square&labelColor=0b1015&logo=anthropic&logoColor=white" alt="Agent Skill & MCP"/></a>
-    <a href="docs/backends.md"><img src="https://img.shields.io/badge/Blender-4.5%2B-ea7600?style=flat-square&labelColor=0b1015&logo=blender&logoColor=white" alt="Blender 4.5+"/></a>
+    <a href="docs/backends_zh.md"><img src="https://img.shields.io/badge/Blender-4.5%2B-ea7600?style=flat-square&labelColor=0b1015&logo=blender&logoColor=white" alt="Blender 4.5+"/></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-10b981?style=flat-square&labelColor=0b1015" alt="License"/></a>
   </p>
 
@@ -52,7 +52,7 @@
 
 | 模块 | 你需要提供什么？ | 不提供 / 零配置时会怎样？ |
 |---|---|---|
-| 🧊 **1. 3D 场景构建**<br><sub>视频 → `scene.blend`</sub> | • **默认（零额外安装）**：直接由你的 Coding Agent 看源视频抽帧，写 Blender 代码构建粗白模。<br>• **可选安装 [MAVE](https://arxiv.org/abs/2611.22464)**：开源的「视频 → Blender 3D 白模」自动重建管线（带相机与人体/物体 3D 追踪）。适合 **3D 建模能力较弱的 Agent**（如 `DeepSeek-V4.1-Flash`）、复杂真实运镜或批量跑 Benchmark；如果使用的是 **`GPT-6.3 Astra`** 这类强多模态建模 Agent，通常**不需要安装 MAVE**（[安装说明](docs/benchmarks.md)）。 | `auto` 模式会明确提示未检测到 MAVE 并使用 Agent 直接建白模；若显式传入 `--recon-backend mave` 则直接报错并给出安装指引。 |
+| 🧊 **1. 3D 场景构建**<br><sub>视频 → `scene.blend`</sub> | • **默认（零额外安装）**：直接由你的 Coding Agent 看源视频抽帧，写 Blender 代码构建粗白模。<br>• **可选安装 [MAVE](https://arxiv.org/abs/2611.22464)**：开源的「视频 → Blender 3D 白模」自动重建管线（带相机与人体/物体 3D 追踪）。适合 **3D 建模能力较弱的 Agent**（如 `DeepSeek-V4.1-Flash`）、复杂真实运镜或批量跑 Benchmark；如果使用的是 **`GPT-6.3 Astra`** 这类强多模态建模 Agent，通常**不需要安装 MAVE**（[安装说明](docs/benchmarks_zh.md)）。 | `auto` 模式会明确提示未检测到 MAVE 并使用 Agent 直接建白模；若显式传入 `--recon-backend mave` 则直接报错并给出安装指引。 |
 | 🎨 **2. 首帧图像编辑**<br><sub>仅当首帧需要改动时才用到</sub> | • **自带生图/改图的 Agent**（Antigravity、Codex 或已挂生图 MCP）→ **不用额外提供任何东西**（`native`）。<br>• **纯代码/视觉 Agent**（DeepSeek / DSH、Claude Code、ZCode 等）→ 提供 1 个云端图像 API Key *或* 本地开源权重（`MiniMax-H3-Image`、`Qwen-Image-2.1`、`FLUX.2-dev`）。 | 纯运镜/动作类编辑自动复用 `orig_first.png`。若需改首帧且未配任何图像后端，会生成 `export_pack/first_frame_prompt.txt`，你可在任意网页工具改完 `orig_first.png` 存为 `edited_first.png` 继续。 |
 | 🎬 **3. 最终视频渲染**<br><sub>白模视频 + 首帧 → 成片</sub> | • **云端 API（零本地 GPU）**：提供 1 个视频 API Key —— **MiniMax H3**、**阿里 HappyWan**、**字节 Seedance 2.5**、**可灵 Kling 4.0/4.5**、**Sand.ai MAGI-2**、**Wan 2.2 VACE**（自动消费 Blender 精确 Z-Depth）或 **Runway Gen-4.5**。<br>• **本地 GPU**：本地 `MiniMax-H3 Ref2VA` *(推荐默认)* 或 `SolarRenderer` *(更强 3D 控形)*。 | **0 视频 API、0 显卡也能跑**：`auto` 自动输出 **`export_pack/`**（`edited_whitemodel.mp4` + `first_frame.png` + `prompt_ready.txt`），拖进 **海螺 H3 / 即梦（Seedance 2.5）/ 可灵 / HappyWan 网页版** 即可出片。 |
 
@@ -132,8 +132,8 @@ vecode edit input.mp4 "Now push the camera in slowly during the second half" --f
 - 🎥 **视频渲染器选择**：综合画质默认推荐原生 **`MiniMax-H3 Ref2VA`**（本地 `h3` / 云端 `h3-api`）；对 3D 几何、精确运镜或刚体物理要求极严时切 **`SolarRenderer`**（`solar`，支持 `--structure-until u`）；零本地 GPU / 长视频 / 原生音效可选 **`happywan-api`**、**`seedance-api`**、**`kling-api`**、**`magi2-api`** 或 **`wan-vace-api`**。
 - 💰 **省卡省钱技巧**：复杂编辑先加 `--inner-only` 在笔记本 CPU 调好 3D 运动和首帧，满意后再 `vecode render-last <run_dir>`。
 - 📖 **完整参考文档**：
-  - 📦 **[`docs/backends.md`](docs/backends.md)** — 全部 13 个视频渲染器、13 个图像编辑器和 10+ 种 Coding Agent 的模型 ID 与环境变量清单。
-  - 📊 **[`docs/benchmarks.md`](docs/benchmarks.md)** — MAVE 安装指引、多机 8 卡启动脚本、多轮回滚与论文 4 个 Benchmark 复现文档。
+  - 📦 **[`docs/backends_zh.md`](docs/backends_zh.md)**（[English](docs/backends.md)）— 全部 13 个视频渲染器、13 个图像编辑器和 10+ 种 Coding Agent 的模型 ID 与环境变量清单。
+  - 📊 **[`docs/benchmarks_zh.md`](docs/benchmarks_zh.md)**（[English](docs/benchmarks.md)）— MAVE 安装指引、多机 8 卡启动脚本、多轮回滚与论文 4 个 Benchmark 复现文档。
 
 ---
 
