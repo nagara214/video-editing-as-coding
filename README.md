@@ -21,7 +21,7 @@
   <p><sub>🎬 Watch full demos &amp; drag interactive 3D white-model sliders on the <a href="https://nagara214.github.io/video-editing-as-coding/">Project Page</a>.</sub></p>
 </div>
 
-**`vecode`** lifts a video into an executable **3D Blender scene program** (`scene.blend`) plus a decoupled **first-frame image**, letting general multimodal coding agents perform complex camera, physics, layout, and appearance edits by writing, executing, and visually debugging code — with **zero training**.
+**`vecode`** lifts a video into an executable **3D Blender scene program** (`scene.blend`) plus a decoupled **first-frame image**, letting general multimodal coding agents perform complex camera, physics, layout, and appearance edits by writing, executing, and visually debugging code.
 
 > [!NOTE]
 > **Two ways to use it**: run **`vecode` inside your coding agent** as a Skill / MCP *(recommended for interactive editing)*, or wrap a **headless agent inside `vecode`** (`vecode edit` / `vecode batch`) for unattended & benchmark runs.
@@ -41,16 +41,14 @@ Because **pixel-space video models have no 3D coordinate system, no physics engi
 | 🎱 **Physics & Cause-and-Effect Reasoning** | Hallucinates trajectories, intersections, or gravity | Simulated & baked in Blender's 3D physics engine before rendering pixels |
 | 🔁 **Verification, Debugging & Multi-Turn Edits** | One-shot lottery; chained edits accumulate pixel drift | Inspects `Src vs. Out` contact sheets, debugs code, and compiles multi-turn IR in **one** render pass |
 
-On the **exact same `MiniMax-H3` video backbone** (zero retraining), shifting editing into 3D scene code raises CoVEBench **Instruction Following (IFS) from `78.7 → 95.7`**, **Unedited Preservation (UAS) from `62.0 → 83.9`**, and **Visual Quality (VQR) from `4.11 → 4.45`**. Every future upgrade to coding agents or video renderers makes `vecode` stronger automatically.
+On the **exact same `MiniMax-H3` video backbone**, shifting editing into 3D scene code raises CoVEBench **Instruction Following (IFS) from `78.7 → 95.7`**, **Unedited Preservation (UAS) from `62.0 → 83.9`**, and **Visual Quality (VQR) from `4.11 → 4.45`**. Every future upgrade to coding agents or video renderers makes `vecode` stronger automatically.
 
 ---
 
 ## 🧩 What You Need to Provide
 
-Everything required vs. optional is listed upfront — and every choice is announced explicitly before running (explicit flags are never silently downgraded):
-
 - **Required locally**: 🟠 **Blender 4.5+**, 🎞️ **ffmpeg**, and 🤖 **a multimodal Coding Agent** (Antigravity, Codex, Claude Code, DSH / DeepSeek, ZCode, Cursor, Gemini CLI, OpenCode, Qwen Code, Kimi, or an OpenAI-compatible Vision API key).
-- **Three pluggable stages** (mix & match to your hardware and API keys):
+- **Three pluggable stages** (mix & match to your hardware and API keys; active backends are printed before execution, and explicit flags are never silently downgraded):
 
 | Stage | What You Provide | Without It (Zero-Setup Behavior) |
 |---|---|---|
@@ -86,7 +84,7 @@ npx skills add nagara214/video-editing-as-coding
 # ln -s "$PWD/skills/video-editing-as-coding" ~/.gemini/config/skills/video-editing-as-coding
 ```
 
-*(Optional)* Register our zero-dependency stdio MCP server (`vecode-mcp`) in Antigravity, Claude Desktop, Cursor, Claude Code, DSH, or ZCode:
+*(Optional)* **Using an MCP client (Claude Desktop, Cursor, Antigravity, etc.)?** Register `vecode-mcp` so your agent gets typed native tools (`inspect_scene`, `render_whitemodel`, `edit_first_frame`, `render_video`, `export_pack`, `build_report`) instead of constructing raw shell commands — also works in GUI clients without terminal access:
 ```json
 { "mcpServers": { "video-editing-as-coding": { "command": "vecode-mcp" } } }
 ```

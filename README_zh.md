@@ -21,7 +21,7 @@
   <p><sub>🎬 前往 <a href="https://nagara214.github.io/video-editing-as-coding/">项目主页</a> 观看完整 Demo 并拖动体验交互式 3D 白模对比滑块。</sub></p>
 </div>
 
-**`vecode`** 将视频提升为可执行的 **3D Blender 场景程序**（`scene.blend`）+ 解耦的 **首帧外观图像**，让通用多模态 Coding Agent 通过写代码、运行渲染和视觉回检完成复杂运镜、物理动态、物体增删与风格编辑——全程**零训练**。
+**`vecode`** 将视频提升为可执行的 **3D Blender 场景程序**（`scene.blend`）与解耦的 **首帧外观图像**，让通用多模态 Coding Agent 通过写代码、运行渲染和视觉回检完成复杂运镜、物理动态、物体增删与风格编辑。
 
 > [!NOTE]
 > **两种用法**：把 **`vecode` 装进你的 Coding Agent** 当作通用 Skill / MCP 直接对话用 *（日常交互推荐）*；或通过 **`vecode edit` / `vecode batch`** 在外层调度无头 Agent 批量运行与复现论文。
@@ -41,16 +41,14 @@
 | 🎱 **刚体物理与因果推理** *(碰撞、掉落、遮挡)* | 轨迹、穿模与重力规律全靠“猜” | 在 Blender 3D 物理引擎中真实解算并烘焙关键帧后再出像素 |
 | 🔁 **视觉回检、纠错与多轮连续编辑** | 单次抽卡；多轮连续编辑越剪越糊、难以回退 | 看 `Src vs. Out` 对比图自主 Debug 代码；多轮改 `.blend` 只渲染**一次**、零漂移回退 |
 
-在**完全相同的 `MiniMax-H3` 视频底座**上（零重新训练），把编辑推理转移到 3D 场景代码后，CoVEBench **指令遵循率（IFS）从 `78.7 → 95.7`**、**未编辑区域保持（UAS）从 `62.0 → 83.9`**、**视觉质量（VQR）从 `4.11 → 4.45`**；并且未来只要换更强的 Coding Agent 或视频渲染器，效果自动跟着涨。
+在**完全相同的 `MiniMax-H3` 视频底座**上，把编辑推理转移到 3D 场景代码后，CoVEBench **指令遵循率（IFS）从 `78.7 → 95.7`**、**未编辑区域保持（UAS）从 `62.0 → 83.9`**、**视觉质量（VQR）从 `4.11 → 4.45`**；并且未来只要换更强的 Coding Agent 或视频渲染器，效果自动跟着涨。
 
 ---
 
 ## 🧩 使用前你需要提供什么
 
-不藏前置条件——安装前先看清**必须提供**和**可选提供**的全部模块（启动前会透明播报实际方案，显式参数绝不静默降级）：
-
 - **本地必需**：🟠 **Blender 4.5+**、🎞️ **ffmpeg**，以及 🤖 **一个多模态 Coding Agent**（Antigravity、Codex、Claude Code、DSH / DeepSeek、ZCode、Cursor、Gemini CLI、OpenCode、Qwen Code、Kimi，或任意 OpenAI 兼容视觉模型 API Key）。
-- **三个可插拔模块**（按你手头的条件选配）：
+- **三个可插拔模块**（按你手头的条件选配；启动前会打印实际使用的后端，显式指定的参数不会静默降级）：
 
 | 模块 | 你需要提供什么？ | 不提供 / 零配置时会怎样？ |
 |---|---|---|
@@ -86,7 +84,7 @@ npx skills add nagara214/video-editing-as-coding
 # ln -s "$PWD/skills/video-editing-as-coding" ~/.gemini/config/skills/video-editing-as-coding
 ```
 
-*（可选）* 注册零第三方依赖的 stdio MCP 服务（`vecode-mcp`），支持 Antigravity、Claude Desktop、Cursor、Claude Code、DSH、ZCode：
+*（可选）* **如果使用支持 MCP 的客户端（Claude Desktop、Cursor、Antigravity 等）**：注册 `vecode-mcp` 后，Agent 可直接以结构化工具调用 `inspect_scene`、`render_whitemodel`、`edit_first_frame`、`render_video`、`export_pack` 和 `build_report`，免去手拼命令行参数，也能在没有终端权限的桌面端 Agent 中直接使用：
 ```json
 { "mcpServers": { "video-editing-as-coding": { "command": "vecode-mcp" } } }
 ```
