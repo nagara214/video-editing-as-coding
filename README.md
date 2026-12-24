@@ -4,7 +4,8 @@
   <strong>Video Editing is a Coding Problem: Editing Videos via 3D Scene Programs</strong><br/>
   <a href="https://arxiv.org/abs/2612.39604">arXiv:2612.39604</a> ·
   <a href="https://nagara214.github.io/video-editing-as-coding/">Project Page</a> ·
-  <a href="https://huggingface.co/papers/2612.39604">Hugging Face</a>
+  <a href="https://huggingface.co/papers/2612.39604">Hugging Face</a><br/>
+  <strong>English</strong> | <a href="README_zh.md">简体中文</a>
 </p>
 
 **Video Editing as Coding** reformulates video editing from modifying entangled pixels to editing executable **3D scene programs** (`scene.blend`) paired with a decoupled **first-frame appearance IR**. A general multimodal coding agent edits the 3D scene in Blender 4.5+ Python, renders and verifies the white-model trajectory in an **inner loop**, updates frame 0 only when needed, and compiles the result via a pluggable neural video renderer with `Src vs. Out` visual verification in an **outer loop** — with **zero training**.
