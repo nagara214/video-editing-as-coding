@@ -18,7 +18,7 @@ from vecode.doctor import print_doctor
 from vecode.export_pack import build_export_pack
 from vecode.image_editors import IMAGE_BACKENDS
 from vecode.image_editors import main as edit_frame_main
-from vecode.preflight import format_preflight_plan, resolve_runtime_plan
+from vecode.preflight import format_preflight_plan, resolve_agent_backend, resolve_runtime_plan
 from vecode.recon.agent_direct import reconstruct_direct_with_agent
 from vecode.recon.mave_runner import reconstruct_single_with_mave
 from vecode.renderers import VIDEO_BACKENDS
@@ -44,6 +44,8 @@ def _cmd_edit(args: argparse.Namespace) -> int:
             recon_backend=args.recon_backend,
             renderer=args.renderer,
             image_backend=args.image_backend,
+            agent=args.agent,
+            custom_agent_cmd=args.agent_cmd,
             has_existing_blend=bool(args.blend or args.from_run),
             inner_only=args.inner_only,
             cfg=cfg,
@@ -82,8 +84,8 @@ def _cmd_edit(args: argparse.Namespace) -> int:
                 out_dir=recon_dir,
                 case_id=src_video.stem,
                 gpu=args.gpu,
-                harness="codex" if args.agent == "codex" else args.agent,
-                model=args.model,
+                harness="codex" if plan.agent == "codex" else plan.agent,
+                model=args.model or "deepseek-v4.1-flash-1214",
                 mave_target=float(cfg.get("defaults", "mave_target_sec", 900.0)),
                 mave_limit=float(cfg.get("defaults", "mave_limit_sec", 1800.0)),
                 cfg=cfg,
@@ -92,7 +94,7 @@ def _cmd_edit(args: argparse.Namespace) -> int:
             rdir = reconstruct_direct_with_agent(
                 source_video=src_video,
                 out_dir=recon_dir,
-                agent=args.agent,
+                agent=plan.agent,
                 model=args.model,
                 reasoning_effort=args.reasoning_effort,
                 custom_agent_cmd=args.agent_cmd,
@@ -108,7 +110,7 @@ def _cmd_edit(args: argparse.Namespace) -> int:
         work_dir=out_dir,
         render_case_dir=out_dir,
         source_video=src_video,
-        agent=args.agent,
+        agent=plan.agent,
         model=args.model,
         reasoning_effort=args.reasoning_effort,
         renderer=plan.renderer,
@@ -218,8 +220,8 @@ def build_parser() -> argparse.ArgumentParser:
     ed.add_argument("--blend", default="", help="Skip Phase 1 by supplying an existing scene.blend")
     ed.add_argument("--from-run", default="", help="Multi-turn edit: continue directly from a previous run's edited_scene.blend")
     ed.add_argument("--recon-backend", default="auto", choices=("auto", "mave", "agent-direct"))
-    ed.add_argument("--agent", default=cfg.get("defaults", "agent", "codex"), choices=AGENT_DRIVERS)
-    ed.add_argument("--model", default=cfg.get("defaults", "agent_model", "deepseek-v4.1-flash-1214"))
+    ed.add_argument("--agent", default=cfg.get("defaults", "agent", "auto"), choices=("auto",) + AGENT_DRIVERS)
+    ed.add_argument("--model", default=cfg.get("defaults", "agent_model", ""), help="Optional model override (empty uses the selected agent's own default model)")
     ed.add_argument("--reasoning-effort", default=cfg.get("defaults", "reasoning_effort", "high"))
     ed.add_argument("--renderer", default="auto", choices=("auto",) + VIDEO_BACKENDS)
     ed.add_argument("--image-backend", default="auto", choices=("auto",) + IMAGE_BACKENDS)
@@ -244,8 +246,8 @@ def build_parser() -> argparse.ArgumentParser:
     rc.add_argument("video")
     rc.add_argument("--out-dir", required=True)
     rc.add_argument("--backend", default=cfg.get("defaults", "recon_backend", "mave"), choices=("mave", "agent-direct"))
-    rc.add_argument("--agent", default=cfg.get("defaults", "agent", "codex"), choices=AGENT_DRIVERS)
-    rc.add_argument("--model", default=cfg.get("defaults", "agent_model", "deepseek-v4.1-flash-1214"))
+    rc.add_argument("--agent", default=cfg.get("defaults", "agent", "auto"), choices=("auto",) + AGENT_DRIVERS)
+    rc.add_argument("--model", default=cfg.get("defaults", "agent_model", ""))
     rc.add_argument("--gpu", default="0")
 
     # 3. inspect
@@ -293,8 +295,8 @@ def build_parser() -> argparse.ArgumentParser:
     bt.add_argument("--edit-root", required=True)
     bt.add_argument("--render-root", required=True)
     bt.add_argument("--vid-720p-dir", required=True)
-    bt.add_argument("--agent", default=cfg.get("defaults", "agent", "codex"), choices=AGENT_DRIVERS)
-    bt.add_argument("--model", default=cfg.get("defaults", "agent_model", "deepseek-v4.1-flash-1214"))
+    bt.add_argument("--agent", default="codex" if cfg.get("defaults", "agent", "auto") == "auto" else cfg.get("defaults", "agent", "codex"), choices=AGENT_DRIVERS)
+    bt.add_argument("--model", default=cfg.get("defaults", "agent_model", "") or "deepseek-v4.1-flash-1214")
     bt.add_argument("--reasoning-effort", default="high")
     bt.add_argument("--renderer", default=cfg.get("defaults", "renderer", "h3"), choices=VIDEO_BACKENDS)
     bt.add_argument("--image-backend", default="minimax-h3-image", choices=IMAGE_BACKENDS)
@@ -353,20 +355,21 @@ def main(argv: list[str] | None = None) -> None:
     if args.command == "edit":
         sys.exit(_cmd_edit(args))
     if args.command == "recon":
+        resolved_agent, _ = resolve_agent_backend(args.agent)
         if args.backend == "mave":
             out = reconstruct_single_with_mave(
                 source_video=Path(args.video).resolve(),
                 out_dir=Path(args.out_dir).resolve(),
                 gpu=args.gpu,
-                harness=args.agent,
-                model=args.model,
+                harness=resolved_agent,
+                model=args.model or "deepseek-v4.1-flash-1214",
                 cfg=cfg,
             )
         else:
             out = reconstruct_direct_with_agent(
                 source_video=Path(args.video).resolve(),
                 out_dir=Path(args.out_dir).resolve(),
-                agent=args.agent,
+                agent=resolved_agent,
                 model=args.model,
                 cfg=cfg,
             )

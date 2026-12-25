@@ -95,10 +95,10 @@ npx skills add nagara214/video-editing-as-coding
 ### 💻 方式 B：命令行无头运行（`vecode edit`）
 
 ```bash
-# 1. 自动探测环境（支持单 Key 全自动、本地 H3、或零 API 自动导出 export_pack/）
-vecode edit input.mp4 "Orbit the camera 180 degrees around the subject" --agent dsh
+# 1. 自动探测本机已装的 Coding Agent 与后端（支持单 Key 全自动、本地 H3 或零 API 导出 export_pack/）
+vecode edit input.mp4 "Orbit the camera 180 degrees around the subject"
 
-# 2. 显式指定零 GPU 云端栈 + 参考图 + 原生音效
+# 2. 显式指定 Agent + 零 GPU 云端栈 + 参考图 + 原生音效
 vecode edit input.mp4 "Replace the actor with the Spider-Man suit from the reference" \
   --agent zcode --renderer happywan-api --image-backend native --ref spidey.png --native-audio
 

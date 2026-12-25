@@ -26,7 +26,7 @@ def run_edit_case(
     render_case_dir: Path,
     source_video: Path,
     agent: str = "codex",
-    model: str = "deepseek-v4.1-flash-1214",
+    model: str = "",
     reasoning_effort: str = "high",
     renderer: str = "h3",
     image_backend: str = "native",

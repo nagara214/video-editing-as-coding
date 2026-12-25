@@ -165,12 +165,16 @@ def run_agent_session(
     if agent.strip().lower() == "openai-api":
         from vecode.agents.openai_loop import run_openai_agent_loop
 
+        default_openai_model = (
+            os.environ.get("OPENAI_MODEL")
+            or ("deepseek-chat" if (os.environ.get("DEEPSEEK_API_KEY") and not os.environ.get("OPENAI_API_KEY")) else "gpt-4o")
+        )
         rc = run_openai_agent_loop(
             prompt_text=prompt_file.read_text(encoding="utf-8"),
             work_dir=work_dir,
             log_path=log_path,
             env=env,
-            model=model or os.environ.get("OPENAI_MODEL", "deepseek-v4.1-flash-1214"),
+            model=model or default_openai_model,
             timeout=timeout,
         )
         return rc, False, round(time.perf_counter() - t0, 2)

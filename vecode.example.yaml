@@ -22,9 +22,9 @@ models:
   flux2_model: "black-forest-labs/FLUX.2-dev"    # Latest open-weight FLUX.2-dev (32B, up to 10 refs)
 
 defaults:
-  # Coding agent: codex | claude | dsh | zcode | gemini | opencode | qwen-code | kimi | openai-api | custom-cmd
-  agent: "codex"
-  agent_model: "deepseek-v4.1-flash-1214"
+  # Coding agent: auto (detects installed CLI or OPENAI_API_KEY) | codex | claude | dsh | zcode | gemini | opencode | qwen-code | kimi | openai-api | custom-cmd
+  agent: "auto"
+  agent_model: ""                    # Empty uses the selected agent's own default model (e.g. set "deepseek-v4.1-flash-1214" for paper benchmarks)
   reasoning_effort: "high"
 
   # Video renderer:

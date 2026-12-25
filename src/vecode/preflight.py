@@ -10,10 +10,22 @@ Design principle:
 from __future__ import annotations
 
 import os
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from vecode.config import VecodeConfig, load_config
+
+_CLI_AGENT_BINARIES: tuple[tuple[str, str, str], ...] = (
+    ("codex", "CODEX_BIN", "codex"),
+    ("claude", "CLAUDE_BIN", "claude"),
+    ("dsh", "DSH_BIN", "dsh"),
+    ("zcode", "ZCODE_BIN", "zcode"),
+    ("gemini", "GEMINI_BIN", "gemini"),
+    ("opencode", "OPENCODE_BIN", "opencode"),
+    ("qwen-code", "QWEN_CODE_BIN", "qwen"),
+    ("kimi", "KIMI_BIN", "kimi"),
+)
 
 
 @dataclass
@@ -24,6 +36,8 @@ class RuntimePlan:
     image_note: str
     renderer: str
     renderer_note: str
+    agent: str = ""
+    agent_note: str = ""
     warnings: list[str] = field(default_factory=list)
 
 
@@ -35,17 +49,81 @@ def _has_file(val: str) -> bool:
     return bool(val and Path(val).expanduser().is_file())
 
 
+def _find_cli_agent(env_var: str, default_bin: str) -> str | None:
+    explicit = os.environ.get(env_var, "").strip()
+    if explicit:
+        p = Path(explicit).expanduser()
+        if p.is_file():
+            return str(p)
+        found = shutil.which(explicit)
+        if found:
+            return found
+        return None
+    return shutil.which(default_bin)
+
+
+def resolve_agent_backend(agent: str = "auto", custom_agent_cmd: str = "") -> tuple[str, str]:
+    """Resolve coding agent driver (`auto` probes installed CLIs / API keys; explicit flags fail fast)."""
+    norm = (agent or "auto").strip().lower()
+    has_openai_loop = bool(os.environ.get("OPENAI_API_KEY") or os.environ.get("DEEPSEEK_API_KEY"))
+    has_custom = bool((custom_agent_cmd or os.environ.get("VECODE_AGENT_CMD", "")).strip())
+
+    if norm == "auto":
+        for name, env_var, bin_name in _CLI_AGENT_BINARIES:
+            found = _find_cli_agent(env_var, bin_name)
+            if found:
+                return name, f"detected `{name}` CLI at {found}"
+        if has_openai_loop:
+            return "openai-api", "OPENAI_API_KEY / DEEPSEEK_API_KEY detected -> built-in multimodal loop"
+        if has_custom:
+            return "custom-cmd", "VECODE_AGENT_CMD detected"
+        raise RuntimeError(
+            "No headless coding agent CLI or API key detected for `--agent auto`. "
+            "Install one of (`codex`, `claude`, `dsh`, `zcode`, `gemini`, `opencode`, `qwen`, `kimi`), "
+            "or set `OPENAI_API_KEY` / `DEEPSEEK_API_KEY` for `--agent openai-api`, "
+            "or use `vecode` directly as a Skill / MCP inside Antigravity, Cursor, or Claude Desktop."
+        )
+
+    cli_map = {name: (env_var, bin_name) for name, env_var, bin_name in _CLI_AGENT_BINARIES}
+    if norm in cli_map:
+        env_var, bin_name = cli_map[norm]
+        found = _find_cli_agent(env_var, bin_name)
+        if found:
+            return norm, f"explicit `{norm}` ({found})"
+        if norm == "dsh" and shutil.which("npx"):
+            return "dsh", "explicit `dsh` (via `npx -y @deepseek-ai/dsh --profile headless`)"
+        raise RuntimeError(
+            f"Explicit `--agent {norm}` requested, but `{bin_name}` was not found on PATH (and `{env_var}` is unset). "
+            f"Install `{bin_name}`, set `{env_var}`, or use `--agent auto` / `--agent openai-api`."
+        )
+    if norm == "openai-api":
+        if not has_openai_loop:
+            raise RuntimeError("Explicit `--agent openai-api` requires `OPENAI_API_KEY` or `DEEPSEEK_API_KEY`.")
+        return "openai-api", "explicit `openai-api`"
+    if norm == "custom-cmd":
+        if not has_custom:
+            raise RuntimeError("Explicit `--agent custom-cmd` requires `--agent-cmd` or `VECODE_AGENT_CMD`.")
+        return "custom-cmd", "explicit `custom-cmd`"
+    raise RuntimeError(f"Unsupported `--agent {agent}`.")
+
+
 def resolve_runtime_plan(
     *,
     recon_backend: str = "auto",
     renderer: str = "auto",
     image_backend: str = "auto",
+    agent: str = "",
+    custom_agent_cmd: str = "",
     has_existing_blend: bool = False,
     inner_only: bool = False,
     cfg: VecodeConfig | None = None,
 ) -> RuntimePlan:
     cfg = cfg or load_config()
     warnings: list[str] = []
+
+    res_agent, agent_note = ("", "")
+    if agent:
+        res_agent, agent_note = resolve_agent_backend(agent=agent, custom_agent_cmd=custom_agent_cmd)
 
     mave_ok = cfg.resolve_mave_pipeline() is not None
     local_h3_ok = _has_dir(cfg.get("models", "minimax_h3_dir", ""))
@@ -226,17 +304,21 @@ def resolve_runtime_plan(
         image_note=img_note,
         renderer=res_renderer,
         renderer_note=renderer_note,
+        agent=res_agent,
+        agent_note=agent_note,
         warnings=warnings,
     )
 
 
 def format_preflight_plan(plan: RuntimePlan) -> str:
-    lines = [
-        "=== vecode Preflight Plan ===",
+    lines = ["=== vecode Preflight Plan ==="]
+    if plan.agent:
+        lines.append(f"  • Coding Agent     : {plan.agent} — {plan.agent_note}")
+    lines.extend([
         f"  • 3D Scene Lifting : {plan.recon_backend} — {plan.recon_note}",
         f"  • First-Frame Edit : {plan.image_backend} — {plan.image_note}",
         f"  • Video Renderer   : {plan.renderer} — {plan.renderer_note}",
-    ]
+    ])
     for w in plan.warnings:
         lines.append(f"  ! Warning          : {w}")
     return "\n".join(lines)

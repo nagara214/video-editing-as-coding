@@ -95,10 +95,10 @@ Then chat naturally with your agent:
 ### 💻 Option B — Headless CLI (`vecode edit`)
 
 ```bash
-# 1. Auto-detect setup (1-Key cloud automation, local H3, or zero-API export_pack/)
-vecode edit input.mp4 "Orbit the camera 180 degrees around the subject" --agent dsh
+# 1. Auto-detect installed coding agent & backends (1-Key cloud, local H3, or zero-API export_pack/)
+vecode edit input.mp4 "Orbit the camera 180 degrees around the subject"
 
-# 2. Explicit zero-GPU cloud stack with native audio + character reference
+# 2. Explicit agent + zero-GPU cloud stack + native audio + character reference
 vecode edit input.mp4 "Replace the actor with the Spider-Man suit from the reference" \
   --agent zcode --renderer happywan-api --image-backend native --ref spidey.png --native-audio
 

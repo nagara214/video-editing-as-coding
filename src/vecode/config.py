@@ -64,8 +64,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "flux2_model": "black-forest-labs/FLUX.2-dev",
     },
     "defaults": {
-        "agent": "codex",
-        "agent_model": "deepseek-v4.1-flash-1214",
+        "agent": "auto",
+        "agent_model": "",
         "reasoning_effort": "high",
         "renderer": "h3",
         "render_steps": 30,

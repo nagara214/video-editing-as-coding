@@ -525,3 +525,55 @@ def test_invoke_render_video_api_path_and_inner_only_same_dir_and_render_last(mo
     cli_mod.main(["--config=/tmp/custom2.yaml", "edit-frame", "--backend", "manual"])
     assert seen["ef"] == ["--backend", "manual"] and seen["cfg"] == "/tmp/custom2.yaml"
     monkeypatch.delenv("VECODE_CONFIG", raising=False)
+
+
+def test_agent_auto_detection_and_empty_default_model(monkeypatch, tmp_path: Path):
+    import shutil
+    from vecode.cli import build_parser
+    from vecode.preflight import resolve_agent_backend
+
+    for v in (
+        "CODEX_BIN", "CLAUDE_BIN", "DSH_BIN", "ZCODE_BIN", "GEMINI_BIN",
+        "OPENCODE_BIN", "QWEN_CODE_BIN", "KIMI_BIN",
+        "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "VECODE_AGENT_CMD",
+        "VECODE_AGENT", "VECODE_AGENT_MODEL",
+    ):
+        monkeypatch.delenv(v, raising=False)
+
+    # 1. `vecode edit` defaults to `--agent auto` and empty `--model` (never forces deepseek model onto claude/gemini)
+    p = build_parser()
+    ns_edit = p.parse_args(["edit", "in.mp4", "Orbit 180"])
+    assert ns_edit.agent == "auto"
+    assert ns_edit.model == ""
+
+    # `vecode batch` keeps benchmark reproduction defaults
+    ns_batch = p.parse_args([
+        "batch", "--manifest", "m.json", "--mave-root", "m",
+        "--edit-root", "e", "--render-root", "r", "--vid-720p-dir", "v",
+    ])
+    assert ns_batch.agent == "codex"
+    assert ns_batch.model == "deepseek-v4.1-flash-1214"
+
+    # Empty model omits `--model` / `-m` on claude, gemini, codex
+    pf = tmp_path / "p.txt"
+    pf.write_text("hi", encoding="utf-8")
+    inv_claude = build_agent_command(agent="claude", prompt_file=pf, work_dir=tmp_path, model="")
+    assert "--model" not in inv_claude.cmd
+
+    # 2. Auto-detect installed CLI (e.g. only `claude` present)
+    monkeypatch.setattr(shutil, "which", lambda name: "/usr/local/bin/claude" if name == "claude" else None)
+    ag, note = resolve_agent_backend("auto")
+    assert ag == "claude" and "/usr/local/bin/claude" in note
+
+    # Explicit missing agent fails fast (never silently downgrades)
+    with pytest.raises(RuntimeError, match="Explicit `--agent zcode`"):
+        resolve_agent_backend("zcode")
+
+    # 3. No CLI installed, falls back to `openai-api` if API key present, else errors clearly
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    with pytest.raises(RuntimeError, match="No headless coding agent CLI"):
+        resolve_agent_backend("auto")
+
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "test_ds")
+    ag2, _ = resolve_agent_backend("auto")
+    assert ag2 == "openai-api"
