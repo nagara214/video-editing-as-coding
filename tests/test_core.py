@@ -512,3 +512,16 @@ def test_invoke_render_video_api_path_and_inner_only_same_dir_and_render_last(mo
     t_agg = aggregate_telemetry(same_dir, manifest=manifest_p)
     assert t_agg["count"] == 1
     assert "camera" in t_agg["per_category"]
+
+    # 5. Test leading `--config` before pass-through subcommands (`render-video`, `edit-frame`)
+    import os
+    import vecode.cli as cli_mod
+
+    seen = {}
+    monkeypatch.setattr(cli_mod, "render_video_main", lambda a: seen.update({"rv": a, "cfg": os.environ.get("VECODE_CONFIG")}))
+    monkeypatch.setattr(cli_mod, "edit_frame_main", lambda a: seen.update({"ef": a, "cfg": os.environ.get("VECODE_CONFIG")}))
+    cli_mod.main(["--config", "/tmp/custom.yaml", "render-video", "--backend", "h3-api"])
+    assert seen["rv"] == ["--backend", "h3-api"] and seen["cfg"] == "/tmp/custom.yaml"
+    cli_mod.main(["--config=/tmp/custom2.yaml", "edit-frame", "--backend", "manual"])
+    assert seen["ef"] == ["--backend", "manual"] and seen["cfg"] == "/tmp/custom2.yaml"
+    monkeypatch.delenv("VECODE_CONFIG", raising=False)

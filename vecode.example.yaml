@@ -29,7 +29,7 @@ defaults:
 
   # Video renderer:
   #   Local: h3 (recommended default), solar (finer 3D control / paper benchmark), solar-4step
-  #   Cloud APIs (late 2026): h3-api, happywan-api, magi2-api, seedance-api, kling-api, wan-r2v-api, wan-vace-api, runway-api, custom-cmd
+  #   Cloud APIs (late 2026): h3-api, happywan-api, magi2-api, seedance-api, kling-api, wan-r2v-api, wan-vace-api, runway-api, export-pack, custom-cmd
   renderer: "h3"
   render_steps: 30
   max_renders: 2
@@ -68,7 +68,7 @@ api:
   seedance_base_url: "https://ark.cn-beijing.volces.com/api/v3"
   seedance_model: "doubao-seedance-2-5-260628"
 
-  # Kling 4.0 / 4.5 Omni (KLING_API_KEY or FAL_KEY)
+  # Kling 4.0 / 4.5 Omni (KLING_API_KEY)
   kling_base_url: "https://api.klingai.com/v1"
   kling_model: "kling-video-v4"      # kling-video-v4 | kling-video-v4.5
 

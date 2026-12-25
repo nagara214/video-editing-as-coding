@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -330,11 +331,19 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> None:
     raw = list(sys.argv[1:] if argv is None else argv)
-    if raw and raw[0] == "edit-frame":
-        edit_frame_main(raw[1:])
-        return
-    if raw and raw[0] == "render-video":
-        render_video_main(raw[1:])
+    cfg_override = ""
+    rest = raw
+    if len(raw) >= 2 and raw[0] == "--config":
+        cfg_override, rest = raw[1], raw[2:]
+    elif raw and raw[0].startswith("--config="):
+        cfg_override, rest = raw[0].split("=", 1)[1], raw[1:]
+    if rest and rest[0] in ("edit-frame", "render-video"):
+        if cfg_override:
+            os.environ["VECODE_CONFIG"] = cfg_override
+        if rest[0] == "edit-frame":
+            edit_frame_main(rest[1:])
+        else:
+            render_video_main(rest[1:])
         return
 
     parser = build_parser()

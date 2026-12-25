@@ -129,12 +129,29 @@ def run_openai_agent_loop(
             if time.monotonic() - t0 > timeout:
                 lf.write(f"\n[TIMEOUT] Exceeded {timeout}s at turn {turn}\n")
                 return 124
-            resp = client.chat.completions.create(
-                model=model,
-                messages=messages,
-                tools=TOOLS_SCHEMA,
-                tool_choice="auto",
-            )
+            resp = None
+            for api_try in range(1, 5):
+                try:
+                    resp = client.chat.completions.create(
+                        model=model,
+                        messages=messages,
+                        tools=TOOLS_SCHEMA,
+                        tool_choice="auto",
+                    )
+                    break
+                except Exception as e:
+                    err_s = str(e).lower()
+                    is_transient = any(t in err_s for t in ("429", "rate limit", "502", "503", "504", "timeout", "temporarily"))
+                    if is_transient and api_try < 4:
+                        sleep_s = 10 * api_try
+                        lf.write(f"\n[WARN] Transient API error on turn {turn} (try {api_try}/4): {e}; retrying in {sleep_s}s\n")
+                        lf.flush()
+                        time.sleep(sleep_s)
+                        continue
+                    raise
+            if not resp or not getattr(resp, "choices", None):
+                lf.write(f"\n[ERROR] Empty completion choices on turn {turn}\n")
+                return 1
             msg = resp.choices[0].message
             lf.write(f"\n=== TURN {turn} ===\n")
             if msg.content:

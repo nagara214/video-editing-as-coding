@@ -514,7 +514,7 @@ def render_via_api(
                 if not vid_url:
                     raise RuntimeError(f"[h3-api:fal] Missing video URL in response: {result}")
                 _download_file(vid_url, raw_mp4)
-                meta = {"provider": "fal", "model": endpoint, "native_audio": True}
+                meta = {"provider": "fal", "model": endpoint, "native_audio": bool(native_audio)}
             else:
                 api_key = os.environ.get("MINIMAX_API_KEY")
                 if not api_key:
@@ -539,7 +539,7 @@ def render_via_api(
                     label="h3-api",
                 )
                 _download_file(vid_url, raw_mp4)
-                meta = {"provider": "minimax-official", "model": model, "task_id": task_id, "native_audio": True}
+                meta = {"provider": "minimax-official", "model": model, "task_id": task_id, "native_audio": bool(native_audio)}
 
         elif backend == "seedance-api":
             api_key = os.environ.get("ARK_API_KEY") or os.environ.get("SEEDANCE_API_KEY")
