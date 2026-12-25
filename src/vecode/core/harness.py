@@ -65,6 +65,27 @@ def run_edit_case(
     render_case_dir.mkdir(parents=True, exist_ok=True)
     (work_dir / "renders").mkdir(exist_ok=True)
 
+    # Normalize source video & copy/render base IR files into workspace BEFORE cleaning
+    # stale `edited_*` outputs (so `--from-run <dir> --out-dir <dir> --force` stays safe).
+    vid_720p = ensure_720p(source_video, work_dir / "source_720p.mp4", force=force, cfg=cfg)
+    dst_blend = work_dir / "scene.blend"
+    if (not dst_blend.is_file() or force) and scene_blend.resolve() != dst_blend.resolve():
+        shutil.copy2(scene_blend, dst_blend)
+
+    dst_orig_wm = work_dir / "orig_whitemodel.mp4"
+    if orig_whitemodel and orig_whitemodel.is_file():
+        if (not dst_orig_wm.is_file() or force) and orig_whitemodel.resolve() != dst_orig_wm.resolve():
+            shutil.copy2(orig_whitemodel, dst_orig_wm)
+    elif not dst_orig_wm.is_file() or force:
+        render_blend_to_mp4(
+            blend_path=dst_blend,
+            source_video=vid_720p,
+            out_mp4=dst_orig_wm,
+            out_frame0=work_dir / "orig_blockout_f0.png",
+            gpu=gpu,
+            cfg=cfg,
+        )
+
     if force:
         for stale in (
             work_dir / "edited_whitemodel.mp4",
@@ -72,30 +93,16 @@ def run_edit_case(
             work_dir / "edited_first.png",
             work_dir / "edited_blockout_f0.png",
             work_dir / "edited_depth.mp4",
+            work_dir / "caption.json",
             work_dir / "edit_result.json",
             work_dir / ".render_video_calls.json",
             work_dir / ".edit_first_frame_calls.count",
             work_dir / "renders" / "final_post.mp4",
         ):
             stale.unlink(missing_ok=True)
-
-    # Normalize source video & copy/render base IR files into workspace
-    vid_720p = ensure_720p(source_video, work_dir / "source_720p.mp4", force=force, cfg=cfg)
-    if not (work_dir / "scene.blend").is_file() or force:
-        shutil.copy2(scene_blend, work_dir / "scene.blend")
-
-    if orig_whitemodel and orig_whitemodel.is_file():
-        if not (work_dir / "orig_whitemodel.mp4").is_file() or force:
-            shutil.copy2(orig_whitemodel, work_dir / "orig_whitemodel.mp4")
-    elif not (work_dir / "orig_whitemodel.mp4").is_file() or force:
-        render_blend_to_mp4(
-            blend_path=work_dir / "scene.blend",
-            source_video=vid_720p,
-            out_mp4=work_dir / "orig_whitemodel.mp4",
-            out_frame0=work_dir / "orig_blockout_f0.png",
-            gpu=gpu,
-            cfg=cfg,
-        )
+        for old_render in (work_dir / "renders").glob("render_*"):
+            if old_render.is_file():
+                old_render.unlink(missing_ok=True)
 
     if not (work_dir / "orig_first.png").is_file() or force:
         extract_first_frame(vid_720p, work_dir / "orig_first.png", cfg=cfg)

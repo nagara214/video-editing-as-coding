@@ -205,11 +205,17 @@ def _cmd_batch(args: argparse.Namespace) -> int:
 
 
 def _extract_config_arg(raw: list[str]) -> str:
-    for i, tok in enumerate(raw):
+    """Extract top-level `--config` option appearing before the subcommand."""
+    i = 0
+    while i < len(raw):
+        tok = raw[i]
         if tok == "--config" and i + 1 < len(raw):
             return raw[i + 1]
         if tok.startswith("--config="):
             return tok.split("=", 1)[1]
+        if not tok.startswith("-"):
+            break
+        i += 1
     return ""
 
 
@@ -320,15 +326,17 @@ def build_parser(config_path: str | None = None) -> argparse.ArgumentParser:
     bt.add_argument("--edit-root", required=True)
     bt.add_argument("--render-root", required=True)
     bt.add_argument("--vid-720p-dir", required=True)
+    bt_renderer = cfg.get("defaults", "renderer", "h3")
+    if bt_renderer == "auto":
+        bt_renderer = "h3"
+    bt_image = cfg.get("defaults", "image_backend") if cfg.has_override("defaults", "image_backend") else "minimax-h3-image"
+    if bt_image == "auto":
+        bt_image = "minimax-h3-image"
     bt.add_argument("--agent", default="codex" if cfg.get("defaults", "agent", "auto") == "auto" else cfg.get("defaults", "agent", "codex"), choices=AGENT_DRIVERS)
     bt.add_argument("--model", default=cfg.get("defaults", "agent_model", "") or "deepseek-v4.1-flash-1214")
     bt.add_argument("--reasoning-effort", default=cfg.get("defaults", "reasoning_effort", "high"))
-    bt.add_argument("--renderer", default=cfg.get("defaults", "renderer", "h3"), choices=VIDEO_BACKENDS)
-    bt.add_argument(
-        "--image-backend",
-        default=cfg.get("defaults", "image_backend") if cfg.has_override("defaults", "image_backend") else "minimax-h3-image",
-        choices=IMAGE_BACKENDS,
-    )
+    bt.add_argument("--renderer", default=bt_renderer, choices=VIDEO_BACKENDS)
+    bt.add_argument("--image-backend", default=bt_image, choices=IMAGE_BACKENDS)
     bt.add_argument("--max-renders", type=int, default=int(cfg.get("defaults", "max_renders", 2)))
     bt.add_argument("--max-image-edits", type=int, default=int(cfg.get("defaults", "max_image_edits", 3)))
     bt.add_argument("--default-structure-until", type=float, default=float(cfg.get("defaults", "default_structure_until", 0.5)))

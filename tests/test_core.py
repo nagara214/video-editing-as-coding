@@ -681,15 +681,16 @@ def test_force_refreshes_inputs_and_cleans_stale_outputs(monkeypatch, tmp_path: 
     assert len(ffmpeg_calls) == 1 and dst_720.read_bytes().startswith(b"NEW_720P")
 
     # 2. run_edit_case with force=True forwards force/overwrite and deletes stale workspace outputs
+    # (including when scene_blend == work_dir/edited_scene.blend as in `--from-run <dir> --out-dir <dir> --force`!)
     wdir = tmp_path / "force_work"
     wdir.mkdir()
+    (wdir / "edited_scene.blend").write_bytes(b"PREV_EDITED_BLEND")
     (wdir / "edited_whitemodel.mp4").write_bytes(b"STALE" * 4000)
+    (wdir / "caption.json").write_text('{"summary": "old", "detailed_description": "old"}', encoding="utf-8")
     (wdir / "edit_result.json").write_text('{"stale": true}', encoding="utf-8")
     (wdir / ".render_video_calls.json").write_text("[]", encoding="utf-8")
-    fake_blend = tmp_path / "scene.blend"
-    fake_blend.write_bytes(b"BLEND")
-    fake_wm = tmp_path / "orig_wm.mp4"
-    fake_wm.write_bytes(b"\x00" * 16_000)
+    (wdir / "renders").mkdir()
+    (wdir / "renders" / "render_1.mp4").write_bytes(b"OLD_R1")
 
     seen_flags: dict = {}
 
@@ -713,9 +714,13 @@ def test_force_refreshes_inputs_and_cleans_stale_outputs(monkeypatch, tmp_path: 
 
     def _check_cleaned_agent(**kwargs):
         wd = Path(kwargs["work_dir"])
+        seen_flags["promoted_prev_blend"] = (wd / "scene.blend").read_bytes() == b"PREV_EDITED_BLEND"
+        seen_flags["promoted_prev_wm"] = (wd / "orig_whitemodel.mp4").read_bytes().startswith(b"STALE")
         seen_flags["stale_wm_deleted"] = not (wd / "edited_whitemodel.mp4").exists()
+        seen_flags["stale_cap_deleted"] = not (wd / "caption.json").exists()
         seen_flags["stale_res_deleted"] = not (wd / "edit_result.json").exists()
         seen_flags["stale_calls_deleted"] = not (wd / ".render_video_calls.json").exists()
+        seen_flags["stale_r1_deleted"] = not (wd / "renders" / "render_1.mp4").exists()
         (wd / "edited_whitemodel.mp4").write_bytes(b"FRESH" * 4000)
         (wd / "caption.json").write_text(json.dumps({"summary": "ok", "detailed_description": "[Shot 1] ok"}), encoding="utf-8")
         return 0, False, 0.5
@@ -723,13 +728,21 @@ def test_force_refreshes_inputs_and_cleans_stale_outputs(monkeypatch, tmp_path: 
     monkeypatch.setattr(harness_mod, "run_agent_session", _check_cleaned_agent)
     harness_mod.run_edit_case(
         case={"case_id": "force_case", "edit_prompt": "Switch video"},
-        scene_blend=fake_blend, orig_whitemodel=fake_wm,
+        scene_blend=wdir / "edited_scene.blend", orig_whitemodel=wdir / "edited_whitemodel.mp4",
         work_dir=wdir, render_case_dir=wdir, source_video=src_new,
         renderer="export-pack", image_backend="manual", inner_only=True, force=True,
     )
     assert seen_flags["ensure_720p_force"] is True
     assert seen_flags["sheet_overwrites"] == [True, True]
-    assert seen_flags["stale_wm_deleted"] and seen_flags["stale_res_deleted"] and seen_flags["stale_calls_deleted"]
+    assert (
+        seen_flags["promoted_prev_blend"]
+        and seen_flags["promoted_prev_wm"]
+        and seen_flags["stale_wm_deleted"]
+        and seen_flags["stale_cap_deleted"]
+        and seen_flags["stale_res_deleted"]
+        and seen_flags["stale_calls_deleted"]
+        and seen_flags["stale_r1_deleted"]
+    )
 
     # 3. agent_direct reconstruction refreshes inputs & cleans stale scene on force=True
     rdir = tmp_path / "recon_force"
@@ -1009,6 +1022,16 @@ def test_config_yaml_overrides_cli_defaults_and_propagates_env(monkeypatch, tmp_
     assert ns_b.max_renders == 1
     assert ns_b.steps == 20
     assert ns_b.keep_audio is True
+
+    # Ensure `_extract_config_arg` ignores `--config` inside subcommand args & `batch` clamps `auto`
+    assert cli_mod._extract_config_arg(["edit", "in.mp4", "--agent-cmd", "tool --config x.yaml"]) == ""
+    cfg_auto = tmp_path / "auto.yaml"
+    cfg_auto.write_text("defaults:\n  renderer: auto\n  image_backend: auto\n", encoding="utf-8")
+    ns_b_auto = cli_mod.build_parser(str(cfg_auto)).parse_args([
+        "batch", "--manifest", "m.json", "--mave-root", "m",
+        "--edit-root", "e", "--render-root", "r", "--vid-720p-dir", "v",
+    ])
+    assert ns_b_auto.renderer == "h3" and ns_b_auto.image_backend == "minimax-h3-image"
 
     # Verify VECODE_CONFIG is injected into agent subprocess environment
     seen_env: dict[str, str] = {}
