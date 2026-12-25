@@ -62,11 +62,11 @@ def probe_video(path: str | Path, cfg: VecodeConfig | None = None) -> dict[str, 
     }
 
 
-def ensure_720p(src: Path, dst_mp4: Path, cfg: VecodeConfig | None = None) -> Path:
+def ensure_720p(src: Path, dst_mp4: Path, force: bool = False, cfg: VecodeConfig | None = None) -> Path:
     cfg = cfg or load_config()
     ffmpeg = cfg.resolve_ffmpeg()
     dst_mp4.parent.mkdir(parents=True, exist_ok=True)
-    if not dst_mp4.is_file() or dst_mp4.stat().st_size < 1024:
+    if force or not dst_mp4.is_file() or dst_mp4.stat().st_size < 1024:
         tmp = dst_mp4.with_name(f".{dst_mp4.stem}.{os.getpid()}.tmp.mp4")
         subprocess.run([
             ffmpeg, "-loglevel", "error", "-y", "-i", str(src),
@@ -253,13 +253,21 @@ def match_video_to_source(
     info = probe_video(source_mp4, cfg)
     w = info["width"] - (info["width"] % 2)
     h = info["height"] - (info["height"] % 2)
+    vf_parts = [f"scale={w}:{h}:flags=lanczos", f"fps={info['fps']:.6f}"]
+    try:
+        raw_dur = float(probe_video(raw_mp4, cfg).get("duration") or 0.0)
+        if 0 < raw_dur < orig_dur - 0.15:
+            pad_sec = orig_dur - raw_dur + 0.25
+            vf_parts.append(f"tpad=stop_mode=clone:stop_duration={pad_sec:.3f}")
+    except Exception:
+        pass
     ffmpeg = cfg.resolve_ffmpeg()
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
     tmp = out_mp4.with_name(f".{out_mp4.stem}.{os.getpid()}.tmp.mp4")
     cmd = [
         ffmpeg, "-loglevel", "error", "-y", "-i", str(raw_mp4),
         "-t", f"{orig_dur:.4f}",
-        "-vf", f"scale={w}:{h}:flags=lanczos,fps={info['fps']:.6f}",
+        "-vf", ",".join(vf_parts),
         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18",
         "-movflags", "+faststart",
     ]

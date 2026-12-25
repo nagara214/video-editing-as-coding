@@ -139,8 +139,12 @@ def test_late_2026_video_api_payload_builders():
         ref_urls=["https://x/r1.png"], duration=6, ratio="16:9", use_fal=False,
     )
     assert p_h3_off["model"] == "MiniMax-H3"
-    roles = [c.get("role") for c in p_h3_off["content"] if "role" in c]
-    assert roles == ["reference_image", "reference_image", "reference_video"]
+    assert "content" not in p_h3_off
+    assert p_h3_off["aspect_ratio"] == "16:9"
+    assert p_h3_off["resolution"] == "768p"
+    assert p_h3_off["reference_images"] == ["https://x/f0.png", "https://x/r1.png"]
+    assert p_h3_off["reference_videos"] == ["https://x/wm.mp4"]
+    assert "<Picture 1>" in p_h3_off["prompt"] and "<Video 1>" in p_h3_off["prompt"]
 
     p_h3_fal = build_minimax_h3_api_payload(
         free_caption=cap, struct_url="https://x/wm.mp4", first_url="https://x/f0.png",
@@ -447,9 +451,9 @@ def test_invoke_render_video_api_path_and_inner_only_same_dir_and_render_last(mo
     fake_blend = tmp_path / "scene.blend"
     fake_blend.write_bytes(b"BLENDER_DUMMY")
 
-    monkeypatch.setattr(harness_mod, "ensure_720p", lambda s, d, cfg=None: (Path(d).write_bytes(src_mp4.read_bytes()), Path(d))[1])
+    monkeypatch.setattr(harness_mod, "ensure_720p", lambda s, d, force=False, cfg=None: (Path(d).write_bytes(src_mp4.read_bytes()), Path(d))[1])
     monkeypatch.setattr(harness_mod, "extract_first_frame", lambda s, d, cfg=None: (Path(d).write_bytes(first_png.read_bytes()), Path(d))[1])
-    monkeypatch.setattr(harness_mod, "make_single_sheet", lambda s, d, cfg=None: (Path(d).write_bytes(b"PNG"), Path(d))[1])
+    monkeypatch.setattr(harness_mod, "make_single_sheet", lambda s, d, overwrite=False, cfg=None: (Path(d).write_bytes(b"PNG"), Path(d))[1])
     monkeypatch.setattr(harness_mod, "probe_video", _fake_probe)
     monkeypatch.setattr(harness_mod, "inspect_blend", lambda b, out, cfg=None: (Path(out).write_text("{}", encoding="utf-8"), Path(out))[1])
 
@@ -577,3 +581,596 @@ def test_agent_auto_detection_and_empty_default_model(monkeypatch, tmp_path: Pat
     monkeypatch.setenv("DEEPSEEK_API_KEY", "test_ds")
     ag2, _ = resolve_agent_backend("auto")
     assert ag2 == "openai-api"
+
+
+def test_deepseek_only_openai_loop_defaults_base_url(monkeypatch, tmp_path: Path):
+    """Review #2: DEEPSEEK_API_KEY without OPENAI_API_KEY must target DeepSeek endpoint, not OpenAI."""
+    import types
+    from vecode.agents.openai_loop import run_openai_agent_loop
+
+    for v in ("OPENAI_API_KEY", "DEEPSEEK_API_KEY", "OPENAI_BASE_URL", "DEEPSEEK_BASE_URL"):
+        monkeypatch.delenv(v, raising=False)
+
+    created_clients: list[dict] = []
+
+    class _FakeMsg:
+        content = "done"
+        tool_calls = None
+
+    class _FakeResp:
+        choices = [types.SimpleNamespace(message=_FakeMsg())]
+
+    class _FakeOpenAI:
+        def __init__(self, api_key=None, base_url=None):
+            created_clients.append({"api_key": api_key, "base_url": base_url})
+            self.chat = types.SimpleNamespace(
+                completions=types.SimpleNamespace(create=lambda **kw: _FakeResp())
+            )
+
+    monkeypatch.setitem(sys.modules, "openai", types.SimpleNamespace(OpenAI=_FakeOpenAI))
+
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "ds_secret")
+    rc = run_openai_agent_loop(
+        prompt_text="hi", work_dir=tmp_path, log_path=tmp_path / "l1.log",
+        env={}, model="deepseek-chat", max_turns=1,
+    )
+    assert rc == 0
+    assert created_clients[-1] == {"api_key": "ds_secret", "base_url": "https://api.deepseek.com/v1"}
+
+    monkeypatch.setenv("OPENAI_API_KEY", "oa_secret")
+    rc2 = run_openai_agent_loop(
+        prompt_text="hi", work_dir=tmp_path, log_path=tmp_path / "l2.log",
+        env={}, model="gpt-5", max_turns=1,
+    )
+    assert rc2 == 0
+    assert created_clients[-1] == {"api_key": "oa_secret", "base_url": None}
+
+
+def test_explicit_export_pack_never_escalates_to_paid_cloud(monkeypatch, tmp_path: Path):
+    """Review #3: Explicit `--renderer export-pack` in edit / render-last must never auto-pick a paid API."""
+    import vecode.core.harness as harness_mod
+    import vecode.renderers as renderers_mod
+
+    monkeypatch.setenv("MINIMAX_API_KEY", "paid_key_present")
+    plan = resolve_runtime_plan(renderer="export-pack", has_existing_blend=True)
+    assert plan.renderer == "export-pack"
+
+    run_dir = tmp_path / "ep_run"
+    run_dir.mkdir()
+    (run_dir / "source_720p.mp4").write_bytes(b"\x00" * 16_000)
+    (run_dir / "edited_whitemodel.mp4").write_bytes(b"\x00" * 16_000)
+    (run_dir / "orig_first.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 64)
+    (run_dir / "caption.json").write_text(json.dumps({
+        "summary": "Keep car red.", "detailed_description": "[Shot 1] Starts cleanly."
+    }), encoding="utf-8")
+    (run_dir / "run_meta.json").write_text(json.dumps({
+        "case_id": "ep_case", "renderer": "export-pack",
+    }), encoding="utf-8")
+
+    def _forbid_api(**kwargs):
+        raise AssertionError("Paid cloud API must not be called when export-pack is explicitly requested!")
+
+    monkeypatch.setattr(renderers_mod, "render_via_api", _forbid_api)
+    resp = harness_mod.render_last_run(run_dir, renderer="export-pack")
+    assert resp["ok"] is True
+    assert resp["backend"] == "export-pack"
+    assert Path(resp["prompt_ready"]).is_file()
+
+
+def test_force_refreshes_inputs_and_cleans_stale_outputs(monkeypatch, tmp_path: Path):
+    """Review #4: `--force` must refresh source_720p/sheets/recon and clear stale outputs."""
+    import vecode.core.harness as harness_mod
+    import vecode.media as media_mod
+    import vecode.recon.agent_direct as ad_mod
+
+    # 1. ensure_720p respects force=True even when dst already exists
+    ffmpeg_calls: list[list[str]] = []
+
+    def _fake_subproc_run(cmd, check=True, **kw):
+        ffmpeg_calls.append(cmd)
+        Path(cmd[-1]).write_bytes(b"NEW_720P" * 300)
+
+    monkeypatch.setattr(media_mod.subprocess, "run", _fake_subproc_run)
+    src_new = tmp_path / "new_video.mp4"
+    src_new.write_bytes(b"SRC" * 300)
+    dst_720 = tmp_path / "source_720p.mp4"
+    dst_720.write_bytes(b"OLD_720P" * 300)
+    media_mod.ensure_720p(src_new, dst_720, force=False)
+    assert len(ffmpeg_calls) == 0 and dst_720.read_bytes().startswith(b"OLD_720P")
+    media_mod.ensure_720p(src_new, dst_720, force=True)
+    assert len(ffmpeg_calls) == 1 and dst_720.read_bytes().startswith(b"NEW_720P")
+
+    # 2. run_edit_case with force=True forwards force/overwrite and deletes stale workspace outputs
+    wdir = tmp_path / "force_work"
+    wdir.mkdir()
+    (wdir / "edited_whitemodel.mp4").write_bytes(b"STALE" * 4000)
+    (wdir / "edit_result.json").write_text('{"stale": true}', encoding="utf-8")
+    (wdir / ".render_video_calls.json").write_text("[]", encoding="utf-8")
+    fake_blend = tmp_path / "scene.blend"
+    fake_blend.write_bytes(b"BLEND")
+    fake_wm = tmp_path / "orig_wm.mp4"
+    fake_wm.write_bytes(b"\x00" * 16_000)
+
+    seen_flags: dict = {}
+
+    def _rec_720(s, d, force=False, cfg=None):
+        seen_flags["ensure_720p_force"] = force
+        Path(d).write_bytes(b"V" * 16_000)
+        return Path(d)
+
+    def _rec_sheet(s, d, overwrite=False, cfg=None):
+        seen_flags.setdefault("sheet_overwrites", []).append(overwrite)
+        Path(d).write_bytes(b"PNG")
+        return Path(d)
+
+    monkeypatch.setattr(harness_mod, "ensure_720p", _rec_720)
+    monkeypatch.setattr(harness_mod, "extract_first_frame", lambda s, d, cfg=None: (Path(d).write_bytes(b"PNG"), Path(d))[1])
+    monkeypatch.setattr(harness_mod, "make_single_sheet", _rec_sheet)
+    monkeypatch.setattr(harness_mod, "probe_video", lambda p, cfg=None: {
+        "width": 1280, "height": 720, "fps": 24.0, "nb_frames": 24, "duration": 1.0, "r_frame_rate": "24/1", "has_audio": False,
+    })
+    monkeypatch.setattr(harness_mod, "inspect_blend", lambda b, out, cfg=None: (Path(out).write_text("{}", encoding="utf-8"), Path(out))[1])
+
+    def _check_cleaned_agent(**kwargs):
+        wd = Path(kwargs["work_dir"])
+        seen_flags["stale_wm_deleted"] = not (wd / "edited_whitemodel.mp4").exists()
+        seen_flags["stale_res_deleted"] = not (wd / "edit_result.json").exists()
+        seen_flags["stale_calls_deleted"] = not (wd / ".render_video_calls.json").exists()
+        (wd / "edited_whitemodel.mp4").write_bytes(b"FRESH" * 4000)
+        (wd / "caption.json").write_text(json.dumps({"summary": "ok", "detailed_description": "[Shot 1] ok"}), encoding="utf-8")
+        return 0, False, 0.5
+
+    monkeypatch.setattr(harness_mod, "run_agent_session", _check_cleaned_agent)
+    harness_mod.run_edit_case(
+        case={"case_id": "force_case", "edit_prompt": "Switch video"},
+        scene_blend=fake_blend, orig_whitemodel=fake_wm,
+        work_dir=wdir, render_case_dir=wdir, source_video=src_new,
+        renderer="export-pack", image_backend="manual", inner_only=True, force=True,
+    )
+    assert seen_flags["ensure_720p_force"] is True
+    assert seen_flags["sheet_overwrites"] == [True, True]
+    assert seen_flags["stale_wm_deleted"] and seen_flags["stale_res_deleted"] and seen_flags["stale_calls_deleted"]
+
+    # 3. agent_direct reconstruction refreshes inputs & cleans stale scene on force=True
+    rdir = tmp_path / "recon_force"
+    rdir.mkdir()
+    (rdir / "scene.blend").write_bytes(b"OLD_BLEND")
+    (rdir / "whitemodel.mp4").write_bytes(b"OLD_WM" * 4000)
+    ad_seen: dict = {}
+    monkeypatch.setattr(ad_mod, "ensure_720p", lambda s, d, force=False, cfg=None: (ad_seen.update({"f": force}), Path(d).write_bytes(b"V" * 16_000), Path(d))[2])
+    monkeypatch.setattr(ad_mod, "extract_first_frame", lambda s, d, cfg=None: (Path(d).write_bytes(b"PNG"), Path(d))[1])
+    monkeypatch.setattr(ad_mod, "make_single_sheet", lambda s, d, n_cols=8, tile_w=384, overwrite=False, cfg=None: (ad_seen.update({"ow": overwrite}), Path(d).write_bytes(b"PNG"), Path(d))[2])
+    monkeypatch.setattr(ad_mod, "probe_video", lambda p, cfg=None: {"width": 1280, "height": 720, "fps": 24.0, "nb_frames": 24, "duration": 1.0})
+
+    def _ad_agent(**kwargs):
+        wd = Path(kwargs["work_dir"])
+        ad_seen["unlinked"] = (not (wd / "scene.blend").exists()) and (not (wd / "whitemodel.mp4").exists())
+        (wd / "scene.blend").write_bytes(b"NEW_BLEND")
+        (wd / "whitemodel.mp4").write_bytes(b"NEW_WM" * 4000)
+        return 0, False, 0.2
+
+    monkeypatch.setattr(ad_mod, "run_agent_session", _ad_agent)
+    ad_mod.reconstruct_direct_with_agent(source_video=src_new, out_dir=rdir, force=True)
+    assert ad_seen == {"f": True, "ow": True, "unlinked": True}
+
+
+def test_agent_failure_or_zero_byte_output_raises(monkeypatch, tmp_path: Path):
+    """Review #5: Agent non-zero exit or 0-byte video must fail instead of reporting success."""
+    import vecode.core.harness as harness_mod
+
+    src = tmp_path / "src.mp4"
+    src.write_bytes(b"\x00" * 16_000)
+    blend = tmp_path / "scene.blend"
+    blend.write_bytes(b"BLEND")
+    wm = tmp_path / "orig_wm.mp4"
+    wm.write_bytes(b"\x00" * 16_000)
+
+    monkeypatch.setattr(harness_mod, "ensure_720p", lambda s, d, force=False, cfg=None: (Path(d).write_bytes(b"\x00" * 16_000), Path(d))[1])
+    monkeypatch.setattr(harness_mod, "extract_first_frame", lambda s, d, cfg=None: (Path(d).write_bytes(b"PNG"), Path(d))[1])
+    monkeypatch.setattr(harness_mod, "make_single_sheet", lambda s, d, overwrite=False, cfg=None: (Path(d).write_bytes(b"PNG"), Path(d))[1])
+    monkeypatch.setattr(harness_mod, "probe_video", lambda p, cfg=None: {
+        "width": 1280, "height": 720, "fps": 24.0, "nb_frames": 24, "duration": 1.0, "r_frame_rate": "24/1", "has_audio": False,
+    })
+    monkeypatch.setattr(harness_mod, "inspect_blend", lambda b, out, cfg=None: (Path(out).write_text("{}", encoding="utf-8"), Path(out))[1])
+
+    # Case 1: export-pack + rc=1 even with a valid-sized file -> must raise
+    def _fail_rc(**kwargs):
+        (Path(kwargs["work_dir"]) / "edited_whitemodel.mp4").write_bytes(b"\x00" * 20_000)
+        return 1, False, 0.3
+
+    monkeypatch.setattr(harness_mod, "run_agent_session", _fail_rc)
+    with pytest.raises(RuntimeError, match="agent failed"):
+        harness_mod.run_edit_case(
+            case={"case_id": "fail_rc", "edit_prompt": "x"},
+            scene_blend=blend, orig_whitemodel=wm,
+            work_dir=tmp_path / "w1", render_case_dir=tmp_path / "w1",
+            source_video=src, renderer="export-pack", inner_only=True,
+        )
+
+    # Case 2: export-pack + rc=0 but 0-byte edited_whitemodel.mp4 -> must raise
+    def _zero_bytes(**kwargs):
+        (Path(kwargs["work_dir"]) / "edited_whitemodel.mp4").write_bytes(b"")
+        return 0, False, 0.3
+
+    monkeypatch.setattr(harness_mod, "run_agent_session", _zero_bytes)
+    with pytest.raises(RuntimeError, match="non-empty edited_whitemodel.mp4"):
+        harness_mod.run_edit_case(
+            case={"case_id": "zero_b", "edit_prompt": "x"},
+            scene_blend=blend, orig_whitemodel=wm,
+            work_dir=tmp_path / "w2", render_case_dir=tmp_path / "w2",
+            source_video=src, renderer="export-pack", inner_only=True,
+        )
+
+    # Case 3: non-export mode + rc=1 + 0-byte file -> must NOT trigger fallback render and must raise
+    fallback_called = []
+    monkeypatch.setattr(harness_mod, "invoke_render_video", lambda **kw: fallback_called.append(kw) or {"ok": True})
+
+    def _fail_with_zero_and_cap(**kwargs):
+        wd = Path(kwargs["work_dir"])
+        (wd / "edited_whitemodel.mp4").write_bytes(b"")
+        (wd / "caption.json").write_text('{"summary":"s","detailed_description":"d"}', encoding="utf-8")
+        return 1, False, 0.3
+
+    monkeypatch.setattr(harness_mod, "run_agent_session", _fail_with_zero_and_cap)
+    with pytest.raises(RuntimeError, match="produced no final video"):
+        harness_mod.run_edit_case(
+            case={"case_id": "fail_norm", "edit_prompt": "x"},
+            scene_blend=blend, orig_whitemodel=wm,
+            work_dir=tmp_path / "w3", render_case_dir=tmp_path / "w3",
+            source_video=src, renderer="h3-api", inner_only=False,
+        )
+    assert fallback_called == []
+
+
+def test_minimax_h3_v2_api_dispatch_and_image_v1_mapping(monkeypatch, tmp_path: Path):
+    """Review #6: Official MiniMax H3 uses V2 `/v2/video_generation` & `/v2/query/video_generation/{id}`."""
+    import requests
+    import vecode.renderers.api_renderers as api_r
+
+    monkeypatch.setenv("MINIMAX_API_KEY", "mm_key")
+    monkeypatch.delenv("FAL_KEY", raising=False)
+
+    src = tmp_path / "src.mp4"
+    src.write_bytes(b"\x00" * 2048)
+    wm = tmp_path / "wm.mp4"
+    wm.write_bytes(b"\x00" * 2048)
+    f0 = tmp_path / "f0.png"
+    f0.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 64)
+    out_mp4 = tmp_path / "out.mp4"
+
+    monkeypatch.setattr(api_r, "probe_video", lambda p, cfg=None: {"width": 1280, "height": 720, "duration": 6.0, "fps": 24.0})
+    monkeypatch.setattr(api_r, "upload_media_asset", lambda p, cfg, prefer_fal=False: f"https://cdn/{Path(p).name}")
+    monkeypatch.setattr(api_r, "_download_file", lambda url, dst, headers=None: (Path(dst).write_bytes(b"RAW" * 4000), Path(dst))[1])
+    monkeypatch.setattr(api_r, "match_video_to_source", lambda raw, dur, src, out, preserve_audio=False, cfg=None: (Path(out).write_bytes(b"OUT" * 4000), Path(out))[1])
+
+    posted: list[tuple[str, dict]] = []
+    polled: list[str] = []
+
+    class _FakeResp:
+        def __init__(self, data):
+            self._data = data
+            self.text = json.dumps(data)
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self._data
+
+    def _fake_post(url, headers=None, json=None, timeout=None):
+        posted.append((url, json))
+        return _FakeResp({"task": {"id": "task_v2_123"}})
+
+    def _fake_get(url, headers=None, timeout=None):
+        polled.append(url)
+        return _FakeResp({"task": {"id": "task_v2_123", "status": "succeeded", "content": {"url": "https://cdn/final.mp4"}}})
+
+    monkeypatch.setattr(requests, "post", _fake_post)
+    monkeypatch.setattr(requests, "get", _fake_get)
+
+    # Even if user config still specifies legacy `/v1`, h3-api upgrades to `/v2`
+    monkeypatch.setenv("MINIMAX_BASE_URL", "https://api.minimax.io/v1")
+    cfg = load_config()
+    meta = api_r.render_via_api(
+        backend="h3-api",
+        source_video=src,
+        structure_video=wm,
+        first_frame=f0,
+        free_caption={"summary": "A red car.", "detailed_description": "[Shot 1] Drives forward."},
+        out_mp4=out_mp4,
+        cfg=cfg,
+    )
+    assert meta["provider"] == "minimax-official"
+    assert meta["task_id"] == "task_v2_123"
+    assert posted[0][0] == "https://api.minimax.io/v2/video_generation"
+    assert posted[0][1]["reference_videos"] == ["https://cdn/wm.mp4"]
+    assert posted[0][1]["reference_images"] == ["https://cdn/f0.png"]
+    assert polled == ["https://api.minimax.io/v2/query/video_generation/task_v2_123"]
+
+
+def test_python_module_entrypoints_exist():
+    """Review #7: `python -m vecode.renderers` and `python -m vecode.image_editors` must work."""
+    for mod in ("vecode.renderers", "vecode.image_editors"):
+        proc = subprocess.run(
+            [sys.executable, "-m", mod, "--help"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        assert proc.returncode == 0, f"{mod} failed: {proc.stderr}"
+        assert "usage:" in proc.stdout.lower()
+
+
+def test_batch_sharding_with_cases_and_all_skipped_exit_code(monkeypatch, tmp_path: Path):
+    """Review #9 & #12: `--cases` still shards across multi-GPU ranks; all-skipped returns exit code 1."""
+    import vecode.cli as cli_mod
+
+    manifest = tmp_path / "manifest.json"
+    items = [{"case_id": f"c{i}", "vid_id": f"v{i}", "edit_prompt": f"edit {i}"} for i in range(4)]
+    manifest.write_text(json.dumps(items), encoding="utf-8")
+
+    mave_root = tmp_path / "mave"
+    vid_dir = tmp_path / "vids"
+    vid_dir.mkdir()
+    for i in range(4):
+        d = mave_root / f"v{i}"
+        d.mkdir(parents=True)
+        (d / "scene.blend").write_bytes(b"B")
+        (d / "whitemodel.mp4").write_bytes(b"W")
+        (vid_dir / f"v{i}.mp4").write_bytes(b"V")
+
+    ran_by_rank: dict[int, list[str]] = {0: [], 1: []}
+    monkeypatch.setattr(
+        cli_mod, "run_edit_case",
+        lambda **kw: ran_by_rank[int(kw["gpu"])].append(kw["case"]["case_id"]) or tmp_path / "out.mp4",
+    )
+
+    for rank in (0, 1):
+        parser = cli_mod.build_parser()
+        ns = parser.parse_args([
+            "batch",
+            "--manifest", str(manifest),
+            "--cases", "c0", "c1", "c2", "c3",
+            "--rank", str(rank), "--world-size", "2", "--gpu", str(rank),
+            "--mave-root", str(mave_root),
+            "--edit-root", str(tmp_path / "edit"),
+            "--render-root", str(tmp_path / "render"),
+            "--vid-720p-dir", str(vid_dir),
+        ])
+        assert cli_mod._cmd_batch(ns) == 0
+
+    assert ran_by_rank[0] == ["c0", "c2"]
+    assert ran_by_rank[1] == ["c1", "c3"]
+
+    # All-skipped batch must return exit code 1
+    empty_mave = tmp_path / "empty_mave"
+    empty_mave.mkdir()
+    ns_skip = cli_mod.build_parser().parse_args([
+        "batch",
+        "--manifest", str(manifest),
+        "--mave-root", str(empty_mave),
+        "--edit-root", str(tmp_path / "edit2"),
+        "--render-root", str(tmp_path / "render2"),
+        "--vid-720p-dir", str(vid_dir),
+    ])
+    assert cli_mod._cmd_batch(ns_skip) == 1
+
+
+def test_config_yaml_overrides_cli_defaults_and_propagates_env(monkeypatch, tmp_path: Path):
+    """Review #10: `--config custom.yaml` must populate CLI parser defaults and propagate `VECODE_CONFIG`."""
+    import vecode.cli as cli_mod
+    import vecode.core.harness as harness_mod
+
+    for v in (
+        "VECODE_CONFIG", "VECODE_AGENT", "VECODE_AGENT_MODEL", "VECODE_RENDERER",
+        "VECODE_IMAGE_BACKEND", "VECODE_RECON_BACKEND", "VECODE_KEEP_AUDIO", "VECODE_NATIVE_AUDIO",
+        "RENDER_VIDEO_MAX_CALLS", "VECODE_RENDER_STEPS",
+    ):
+        monkeypatch.delenv(v, raising=False)
+
+    cfg_p = tmp_path / "custom.yaml"
+    cfg_p.write_text(
+        "defaults:\n"
+        "  agent: claude\n"
+        "  agent_model: claude-custom\n"
+        "  reasoning_effort: medium\n"
+        "  recon_backend: agent-direct\n"
+        "  renderer: seedance-api\n"
+        "  image_backend: seedream-api\n"
+        "  max_renders: 1\n"
+        "  max_image_edits: 2\n"
+        "  render_steps: 20\n"
+        "  keep_audio: true\n"
+        "  native_audio: true\n",
+        encoding="utf-8",
+    )
+    parser = cli_mod.build_parser(str(cfg_p))
+    ns = parser.parse_args(["--config", str(cfg_p), "edit", "in.mp4", "Orbit 90"])
+    assert ns.agent == "claude"
+    assert ns.model == "claude-custom"
+    assert ns.reasoning_effort == "medium"
+    assert ns.recon_backend == "agent-direct"
+    assert ns.renderer == "seedance-api"
+    assert ns.image_backend == "seedream-api"
+    assert ns.max_renders == 1
+    assert ns.max_image_edits == 2
+    assert ns.steps == 20
+    assert ns.keep_audio is True
+    assert ns.native_audio is True
+
+    ns_b = parser.parse_args([
+        "--config", str(cfg_p), "batch",
+        "--manifest", "m.json", "--mave-root", "m",
+        "--edit-root", "e", "--render-root", "r", "--vid-720p-dir", "v",
+    ])
+    assert ns_b.agent == "claude"
+    assert ns_b.image_backend == "seedream-api"
+    assert ns_b.max_renders == 1
+    assert ns_b.steps == 20
+    assert ns_b.keep_audio is True
+
+    # Verify VECODE_CONFIG is injected into agent subprocess environment
+    seen_env: dict[str, str] = {}
+    monkeypatch.setattr(harness_mod, "ensure_720p", lambda s, d, force=False, cfg=None: (Path(d).write_bytes(b"\x00" * 16_000), Path(d))[1])
+    monkeypatch.setattr(harness_mod, "extract_first_frame", lambda s, d, cfg=None: (Path(d).write_bytes(b"PNG"), Path(d))[1])
+    monkeypatch.setattr(harness_mod, "make_single_sheet", lambda s, d, overwrite=False, cfg=None: (Path(d).write_bytes(b"PNG"), Path(d))[1])
+    monkeypatch.setattr(harness_mod, "probe_video", lambda p, cfg=None: {
+        "width": 1280, "height": 720, "fps": 24.0, "nb_frames": 24, "duration": 1.0, "r_frame_rate": "24/1", "has_audio": False,
+    })
+    monkeypatch.setattr(harness_mod, "inspect_blend", lambda b, out, cfg=None: (Path(out).write_text("{}", encoding="utf-8"), Path(out))[1])
+
+    def _cap_env(**kwargs):
+        seen_env.update(kwargs["env"])
+        wd = Path(kwargs["work_dir"])
+        (wd / "edited_whitemodel.mp4").write_bytes(b"\x00" * 16_000)
+        (wd / "caption.json").write_text('{"summary":"s","detailed_description":"d"}', encoding="utf-8")
+        return 0, False, 0.1
+
+    monkeypatch.setattr(harness_mod, "run_agent_session", _cap_env)
+    src = tmp_path / "src.mp4"
+    src.write_bytes(b"\x00" * 16_000)
+    blend = tmp_path / "s.blend"
+    blend.write_bytes(b"B")
+    wm = tmp_path / "wm.mp4"
+    wm.write_bytes(b"\x00" * 16_000)
+    harness_mod.run_edit_case(
+        case={"case_id": "cfg_env", "edit_prompt": "x"},
+        scene_blend=blend, orig_whitemodel=wm,
+        work_dir=tmp_path / "wcfg", render_case_dir=tmp_path / "wcfg",
+        source_video=src, renderer="export-pack", inner_only=True,
+        cfg=load_config(cfg_p),
+    )
+    assert seen_env.get("VECODE_CONFIG") == str(cfg_p.resolve())
+
+
+def test_mcp_stdio_redirects_tool_stdout_to_stderr(monkeypatch, capsys, tmp_path: Path):
+    """Review #11: MCP tool prints must never pollute JSON-RPC stdout."""
+    import vecode.mcp_server as mcp_mod
+
+    def _noisy_tool(name, args):
+        print("NOISY_NON_JSON_STDOUT_LOG")
+        return {"ok": True, "tool": name}
+
+    monkeypatch.setattr(mcp_mod, "dispatch_tool", _noisy_tool)
+    resp = mcp_mod.handle_rpc_message({
+        "jsonrpc": "2.0", "id": 7, "method": "tools/call",
+        "params": {"name": "build_report", "arguments": {}},
+    })
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "NOISY_NON_JSON_STDOUT_LOG" in captured.err
+    assert resp and resp["result"]["isError"] is False
+
+    # End-to-end stdio subprocess smoke test using `edit_first_frame` (manual backend prints to stdout!)
+    src_img = tmp_path / "orig_first.png"
+    src_img.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 64)
+    req_lines = "\n".join([
+        json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}),
+        json.dumps({
+            "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+            "params": {
+                "name": "edit_first_frame",
+                "arguments": {
+                    "source_path": str(src_img),
+                    "prompt": "Make the jacket bright red.",
+                    "out_path": str(tmp_path / "edited_first.png"),
+                    "backend": "manual",
+                },
+            },
+        }),
+    ]) + "\n"
+    proc = subprocess.run(
+        [sys.executable, "-m", "vecode.mcp_server"],
+        input=req_lines,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=True,
+    )
+    out_lines = [ln for ln in proc.stdout.splitlines() if ln.strip()]
+    assert len(out_lines) == 2
+    parsed = [json.loads(ln) for ln in out_lines]
+    assert parsed[0]["id"] == 1
+    assert parsed[1]["id"] == 2 and parsed[1]["result"]["isError"] is False
+    assert "MANUAL_FIRST_FRAME_PROMPT_SAVED" in proc.stderr
+
+
+def test_doctor_exit_codes_and_short_clip_duration_padding(monkeypatch, tmp_path: Path):
+    """Review #12: doctor fails on broken/missing core tools & honors *_BIN; match_video_to_source pads short clips."""
+    import vecode.doctor as doc_mod
+    import vecode.media as media_mod
+
+    # 1. Broken binary (non-zero `--version`) reports ok=False
+    bad_bin = tmp_path / "broken_tool"
+    bad_bin.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    bad_bin.chmod(0o755)
+    ok, msg = doc_mod._check_bin_version(str(bad_bin), "--version")
+    assert ok is False and "version check failed" in msg
+
+    # 2. doctor honors *_BIN env overrides
+    fake_codex = tmp_path / "my_codex"
+    fake_codex.write_text("#!/bin/sh\necho ok\n", encoding="utf-8")
+    fake_codex.chmod(0o755)
+    monkeypatch.setenv("CODEX_BIN", str(fake_codex))
+    rep = doc_mod.run_doctor()
+    assert rep["agents"]["codex"] is True
+
+    # 3. print_doctor returns 1 whenever any core tool is missing (both text & json)
+    fake_report_missing_ffmpeg = {
+        "python": "3.12",
+        "config_file": None,
+        "core_tools": {
+            "blender": {"ok": True, "detail": "ok"},
+            "ffmpeg": {"ok": False, "detail": "NOT FOUND"},
+            "ffprobe": {"ok": False, "detail": "NOT FOUND"},
+        },
+        "gpu": {"type": "cpu", "devices": []},
+        "agents": {},
+        "local_backends": {},
+        "cloud_api_backends": {},
+    }
+    monkeypatch.setattr(doc_mod, "run_doctor", lambda cfg=None: fake_report_missing_ffmpeg)
+    assert doc_mod.print_doctor(as_json=False) == 1
+    assert doc_mod.print_doctor(as_json=True) == 1
+
+    fake_report_all_ok = {
+        **fake_report_missing_ffmpeg,
+        "core_tools": {
+            "blender": {"ok": True, "detail": "ok"},
+            "ffmpeg": {"ok": True, "detail": "ok"},
+            "ffprobe": {"ok": True, "detail": "ok"},
+        },
+    }
+    monkeypatch.setattr(doc_mod, "run_doctor", lambda cfg=None: fake_report_all_ok)
+    assert doc_mod.print_doctor(as_json=False) == 0
+    assert doc_mod.print_doctor(as_json=True) == 0
+
+    # 4. match_video_to_source adds tpad when raw_mp4 is shorter than orig_dur
+    ffmpeg_cmds: list[list[str]] = []
+
+    def _fake_probe(p, cfg=None):
+        dur = 3.0 if Path(p).name == "short_raw.mp4" else 6.0
+        return {"width": 1280, "height": 720, "fps": 24.0, "duration": dur, "nb_frames": int(dur * 24), "r_frame_rate": "24/1", "has_audio": False}
+
+    def _fake_run(cmd, check=True, **kw):
+        ffmpeg_cmds.append(cmd)
+        Path(cmd[-1]).write_bytes(b"MP4")
+
+    monkeypatch.setattr(media_mod, "probe_video", _fake_probe)
+    monkeypatch.setattr(media_mod.subprocess, "run", _fake_run)
+
+    raw_short = tmp_path / "short_raw.mp4"
+    raw_short.write_bytes(b"R")
+    raw_long = tmp_path / "long_raw.mp4"
+    raw_long.write_bytes(b"R")
+    src = tmp_path / "src.mp4"
+    src.write_bytes(b"S")
+
+    media_mod.match_video_to_source(raw_short, 6.0, src, tmp_path / "out1.mp4")
+    vf1 = ffmpeg_cmds[-1][ffmpeg_cmds[-1].index("-vf") + 1]
+    assert "tpad=stop_mode=clone:stop_duration=" in vf1
+
+    media_mod.match_video_to_source(raw_long, 6.0, src, tmp_path / "out2.mp4")
+    vf2 = ffmpeg_cmds[-1][ffmpeg_cmds[-1].index("-vf") + 1]
+    assert "tpad=" not in vf2

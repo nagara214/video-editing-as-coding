@@ -47,18 +47,22 @@ def reconstruct_direct_with_agent(
     reasoning_effort: str = "high",
     timeout: int = 1800,
     custom_agent_cmd: str = "",
+    force: bool = False,
     cfg: VecodeConfig | None = None,
 ) -> Path:
     cfg = cfg or load_config()
     out_dir = out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
-    if (out_dir / "scene.blend").is_file() and (out_dir / "whitemodel.mp4").is_file():
+    if not force and (out_dir / "scene.blend").is_file() and (out_dir / "whitemodel.mp4").is_file():
         return out_dir
+    if force:
+        for stale in (out_dir / "scene.blend", out_dir / "whitemodel.mp4", out_dir / "whitemodel_f0.png"):
+            stale.unlink(missing_ok=True)
 
     v720 = out_dir / "source_720p.mp4"
-    ensure_720p(source_video, v720, cfg=cfg)
+    ensure_720p(source_video, v720, force=force, cfg=cfg)
     extract_first_frame(v720, out_dir / "recon_first.png", cfg=cfg)
-    make_single_sheet(v720, out_dir / "recon_sheet.png", n_cols=8, tile_w=384, cfg=cfg)
+    make_single_sheet(v720, out_dir / "recon_sheet.png", n_cols=8, tile_w=384, overwrite=force, cfg=cfg)
     info = probe_video(v720, cfg)
 
     render_blend_cmd = f"{sys.executable} -m vecode.blender.render_blend"
@@ -76,19 +80,25 @@ def reconstruct_direct_with_agent(
     prompt_file = out_dir / "agent_recon_prompt.txt"
     prompt_file.write_text(prompt, encoding="utf-8")
 
+    env = dict(os.environ)
+    if cfg.config_file:
+        env["VECODE_CONFIG"] = str(cfg.config_file)
+
     rc, timed_out, elapsed = run_agent_session(
         agent=agent,
         prompt_file=prompt_file,
         work_dir=out_dir,
         log_path=out_dir / "agent_recon.log",
-        env=dict(os.environ),
+        env=env,
         model=model,
         reasoning_effort=reasoning_effort,
         timeout=timeout,
         custom_cmd=custom_agent_cmd,
         case_id=out_dir.name,
     )
-    if not ((out_dir / "scene.blend").is_file() and (out_dir / "whitemodel.mp4").is_file()):
+    blend_p = out_dir / "scene.blend"
+    wm_p = out_dir / "whitemodel.mp4"
+    if rc != 0 or timed_out or not (blend_p.is_file() and blend_p.stat().st_size > 0 and wm_p.is_file() and wm_p.stat().st_size > 10_000):
         raise RuntimeError(
             f"agent-direct reconstruction failed (rc={rc}, timed_out={timed_out}, {elapsed}s); "
             f"see {out_dir / 'agent_recon.log'}"

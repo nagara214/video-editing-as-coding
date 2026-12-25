@@ -11,6 +11,7 @@ Cursor, Codex, DSH, ZCode, OpenCode) without extra dependencies:
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import sys
 from pathlib import Path
@@ -214,7 +215,8 @@ def handle_rpc_message(msg: dict[str, Any]) -> dict[str, Any] | None:
         tname = params.get("name", "")
         targs = params.get("arguments") or {}
         try:
-            res = dispatch_tool(tname, targs)
+            with contextlib.redirect_stdout(sys.stderr):
+                res = dispatch_tool(tname, targs)
             return {
                 "jsonrpc": "2.0",
                 "id": req_id,

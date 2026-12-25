@@ -84,7 +84,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "media_upload": "auto",
         "media_upload_cmd": "",
         "minimax_provider": "auto",
-        "minimax_base_url": "https://api.minimax.io/v1",
+        "minimax_base_url": "https://api.minimax.io/v2",
         "minimax_video_model": "MiniMax-H3",
         "minimax_image_model": "minimax-h3-image",
         "seedance_base_url": "https://ark.cn-beijing.volces.com/api/v3",
@@ -164,9 +164,13 @@ class VecodeConfig:
     data: dict[str, Any] = field(default_factory=lambda: _deep_merge({}, DEFAULT_CONFIG))
     repo_root: Path = field(default_factory=find_repo_root)
     config_file: Path | None = None
+    explicit_keys: set[tuple[str, str]] = field(default_factory=set)
 
     def get(self, section: str, key: str, default: Any = None) -> Any:
         return self.data.get(section, {}).get(key, default)
+
+    def has_override(self, section: str, key: str) -> bool:
+        return (section, key) in self.explicit_keys
 
     def resolve_blender(self) -> str:
         """Auto-discover Blender binary across env, config, repo tools/, PATH, and macOS app bundle."""
@@ -242,6 +246,7 @@ def load_config(config_path: str | Path | None = None) -> VecodeConfig:
         ])
 
     loaded_file: Path | None = None
+    explicit_keys: set[tuple[str, str]] = set()
     for cand in search_paths:
         if cand.is_file():
             raw_text = cand.read_text(encoding="utf-8")
@@ -252,6 +257,11 @@ def load_config(config_path: str | Path | None = None) -> VecodeConfig:
             else:
                 raise RuntimeError(f"Found {cand} but PyYAML is not installed (`pip install pyyaml`).")
             if isinstance(raw, dict):
+                for sec, sec_vals in raw.items():
+                    if isinstance(sec_vals, dict):
+                        for k, v in sec_vals.items():
+                            if v is not None:
+                                explicit_keys.add((str(sec), str(k)))
                 merged = _deep_merge(merged, raw)
                 loaded_file = cand.resolve()
                 break
@@ -261,6 +271,7 @@ def load_config(config_path: str | Path | None = None) -> VecodeConfig:
             val = os.environ.get(ename)
             if val is not None and val != "":
                 merged[section][key] = val
+                explicit_keys.add((section, key))
                 break
 
     # Numeric / boolean env overrides
@@ -275,6 +286,7 @@ def load_config(config_path: str | Path | None = None) -> VecodeConfig:
         if val:
             try:
                 merged["defaults"][key] = caster(val)
+                explicit_keys.add(("defaults", key))
             except ValueError:
                 pass
 
@@ -285,5 +297,6 @@ def load_config(config_path: str | Path | None = None) -> VecodeConfig:
         val = os.environ.get(ename)
         if val is not None and val != "":
             merged["defaults"][key] = val.strip().lower() in ("1", "true", "yes", "on")
+            explicit_keys.add(("defaults", key))
 
-    return VecodeConfig(data=merged, repo_root=repo_root, config_file=loaded_file)
+    return VecodeConfig(data=merged, repo_root=repo_root, config_file=loaded_file, explicit_keys=explicit_keys)

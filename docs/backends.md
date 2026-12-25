@@ -16,7 +16,7 @@ Run `vecode doctor` at any time to verify which binaries, local checkpoints, age
 | **`h3`** *(Recommended local default)* | Local GPU | Native `MiniMax-H3 Ref2VA` (30 steps) | `MINIMAX_H3_DIR` | Best overall visual quality; supports multi-GPU TP 2/4/8 (`--sp-size`) & 1-GPU streaming offload |
 | **`solar`** | Local GPU | Undistilled 30-step `SolarRenderer` (`control_lora`) | `MINIMAX_H3_DIR`, `SOLAR_ROOT`, `SOLAR_CONTROL_LORA` | Tightest 3D geometry / camera / physics adherence; continuous `--structure-until u ∈ [0, 1]`, SP 2/4/8 |
 | **`solar-4step`** | Local GPU | 4-step distilled `SolarRenderer` | Above + `SOLAR_DMD_LORA` | Fast local preview |
-| **`h3-api`** | Cloud API | MiniMax Hailuo H3 / H3-Highspeed / fal.ai | `MINIMAX_API_KEY` or `FAL_KEY` | Official `/v1/video_generation` or `minimax/h3/reference-to-video`; native audio |
+| **`h3-api`** | Cloud API | MiniMax Hailuo H3 / H3-Highspeed / fal.ai | `MINIMAX_API_KEY` or `FAL_KEY` | Official `/v2/video_generation` or `minimax/h3/reference-to-video`; native audio |
 | **`happywan-api`** | Cloud API | **Alibaba HappyWan** (`happywan` / `happywan-prime`) | `DASHSCOPE_API_KEY` | Dec 2026 flagship; 2–45s single pass, up to 50 images + 10 videos, native audio |
 | **`magi2-api`** | Cloud API | **Sand.ai MAGI-2** (`magi-2`, 480B MoE) | `MAGI_API_KEY` / `WAVESPEED_API_KEY` or `FAL_KEY` | Up to 20 multimodal refs, 4–30s 1080p, native audio |
 | **`seedance-api`** | Cloud API | **ByteDance Seedance 2.5** (`doubao-seedance-2-5-260628`) | `ARK_API_KEY` (or `SEEDANCE_API_KEY`) | Volcengine Ark / BytePlus R2V; up to 30 images + 10 videos, 4–30s, native audio |

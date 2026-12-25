@@ -21,7 +21,7 @@ def _check_bin_version(binary: str, flag: str = "--version") -> tuple[bool, str]
         first_line = (out.strip().splitlines() or ["ok"])[0]
         return True, f"{resolved} ({first_line})"
     except Exception as e:
-        return True, f"{resolved} (version check failed: {e})"
+        return False, f"{resolved} (version check failed: {e})"
 
 
 def _check_gpu() -> dict[str, Any]:
@@ -47,19 +47,12 @@ def run_doctor(cfg: VecodeConfig | None = None) -> dict[str, Any]:
     ffmpeg_ok, ffmpeg_msg = _check_bin_version(cfg.resolve_ffmpeg(), "-version")
     ffprobe_ok, ffprobe_msg = _check_bin_version(cfg.resolve_ffprobe(), "-version")
 
-    # Coding agent CLIs
+    # Coding agent CLIs (respects *_BIN overrides as well as PATH)
+    from vecode.preflight import _CLI_AGENT_BINARIES, _find_cli_agent
+
     agent_checks: dict[str, bool] = {}
-    for name, bin_name in (
-        ("codex", "codex"),
-        ("claude", "claude"),
-        ("dsh", "dsh"),
-        ("zcode", "zcode"),
-        ("gemini", "gemini"),
-        ("opencode", "opencode"),
-        ("qwen-code", "qwen"),
-        ("kimi", "kimi"),
-    ):
-        agent_checks[name] = bool(shutil.which(bin_name))
+    for name, env_var, bin_name in _CLI_AGENT_BINARIES:
+        agent_checks[name] = bool(_find_cli_agent(env_var, bin_name))
     agent_checks["dsh (via npx)"] = bool(shutil.which("npx"))
     agent_checks["openai-api"] = bool(os.environ.get("OPENAI_API_KEY") or os.environ.get("DEEPSEEK_API_KEY"))
 
@@ -121,9 +114,10 @@ def run_doctor(cfg: VecodeConfig | None = None) -> dict[str, Any]:
 
 def print_doctor(as_json: bool = False, cfg: VecodeConfig | None = None) -> int:
     report = run_doctor(cfg)
+    core_ok = all(v["ok"] for v in report["core_tools"].values())
     if as_json:
         print(json.dumps(report, indent=2, ensure_ascii=False))
-        return 0 if report["core_tools"]["blender"]["ok"] else 1
+        return 0 if core_ok else 1
 
     def mark(ok: bool) -> str:
         return "[OK]" if ok else "[--]"
@@ -152,4 +146,4 @@ def print_doctor(as_json: bool = False, cfg: VecodeConfig | None = None) -> int:
         print("\nHint: Install Blender 4.5 LTS and set `BLENDER_BIN` (or place at tools/blender/blender).")
     if not report["core_tools"]["ffmpeg"]["ok"]:
         print("Hint: Install ffmpeg (`brew install ffmpeg` on macOS or `apt install ffmpeg` on Linux).")
-    return 0
+    return 0 if core_ok else 1

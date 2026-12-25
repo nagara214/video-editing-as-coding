@@ -104,10 +104,14 @@ def run_openai_agent_loop(
     except ImportError as e:
         raise RuntimeError("`--agent openai-api` requires the `openai` package (`pip install openai`).") from e
 
-    api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("DEEPSEEK_API_KEY")
+    openai_key = os.environ.get("OPENAI_API_KEY")
+    deepseek_key = os.environ.get("DEEPSEEK_API_KEY")
+    api_key = openai_key or deepseek_key
     if not api_key:
         raise RuntimeError("`--agent openai-api` requires `OPENAI_API_KEY` (or `DEEPSEEK_API_KEY`).")
     base_url = os.environ.get("OPENAI_BASE_URL") or os.environ.get("DEEPSEEK_BASE_URL") or None
+    if base_url is None and deepseek_key and not openai_key:
+        base_url = "https://api.deepseek.com/v1"
 
     client = OpenAI(api_key=api_key, base_url=base_url)
     messages: list[dict[str, Any]] = [

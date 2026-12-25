@@ -39,6 +39,7 @@ def reconstruct_single_with_mave(
     model: str = "deepseek-v4.1-flash-1214",
     mave_target: float = 900.0,
     mave_limit: float = 1800.0,
+    force: bool = False,
     cfg: VecodeConfig | None = None,
 ) -> Path:
     """Lift a single source video into `out_dir/{scene.blend, whitemodel.mp4}` via MAVE."""
@@ -53,8 +54,11 @@ def reconstruct_single_with_mave(
     iid = case_id or source_video.stem
     out_dir = out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
-    if (out_dir / "scene.blend").is_file() and (out_dir / "whitemodel.mp4").is_file():
+    if not force and (out_dir / "scene.blend").is_file() and (out_dir / "whitemodel.mp4").is_file():
         return out_dir
+    if force:
+        for stale in (out_dir / "scene.blend", out_dir / "whitemodel.mp4"):
+            stale.unlink(missing_ok=True)
 
     with tempfile.TemporaryDirectory(prefix="vecode_mave_") as tmp:
         tmp_p = Path(tmp)

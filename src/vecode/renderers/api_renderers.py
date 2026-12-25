@@ -1,7 +1,7 @@
 """Zero-GPU cloud video renderer backends (late-2026 frontier multimodal Ref2V / structure APIs).
 
 Supported backends:
-  - `h3-api`:       MiniMax Hailuo H3 / H3-Highspeed / H3-Max (Official `/v1/video_generation` or fal.ai `minimax/h3/reference-to-video`)
+  - `h3-api`:       MiniMax Hailuo H3 / H3-Highspeed / H3-Max (Official `/v2/video_generation` or fal.ai `minimax/h3/reference-to-video`)
   - `happywan-api`: Alibaba HappyWan (`happywan` / `happywan-prime`, Dec 2026 flagship, 2–45s, up to 50 imgs + 10 vids, native audio)
   - `magi2-api`:    Sand.ai MAGI-2 (`magi-2`, 480B MoE flagship, 4–30s, up to 20 multimodal refs, native audio)
   - `seedance-api`: ByteDance Seedance 2.5 (`doubao-seedance-2-5-260628`, Volcengine Ark / BytePlus R2V)
@@ -104,7 +104,7 @@ def _poll_json(
             if not video_url:
                 raise RuntimeError(f"[{label}] Task succeeded without video URL: {json.dumps(data)[:600]}")
             return str(video_url)
-        if status in ("failed", "error", "cancelled", "canceled", "rejected"):
+        if status in ("failed", "fail", "error", "cancelled", "canceled", "rejected"):
             raise RuntimeError(f"[{label}] Task failed ({status}): {json.dumps(data)[:800]}")
         time.sleep(interval_sec)
     raise TimeoutError(f"[{label}] Timed out polling {url} after {timeout_sec}s")
@@ -131,7 +131,7 @@ def build_minimax_h3_api_payload(
     duration: int,
     ratio: str,
     model: str = "MiniMax-H3",
-    resolution: str = "768P",
+    resolution: str = "768p",
     use_fal: bool = False,
 ) -> dict[str, Any]:
     prompt_txt = build_h3_ref2va_prompt(
@@ -141,34 +141,33 @@ def build_minimax_h3_api_payload(
         num_extra_refs=len(ref_urls),
         has_structure=bool(struct_url),
     )
+    imgs = ([first_url] if first_url else []) + list(ref_urls)
     if use_fal:
         payload: dict[str, Any] = {
             "prompt": prompt_txt,
             "prompt_expansion_mode": "disabled",
-            "resolution": resolution,
+            "resolution": resolution.upper(),
             "duration": duration,
         }
-        imgs = ([first_url] if first_url else []) + list(ref_urls)
         if imgs:
             payload["reference_image_urls"] = [{"url": u} for u in imgs]
         if struct_url:
             payload["reference_video_urls"] = [{"url": struct_url}]
         return payload
 
-    content: list[dict[str, Any]] = [{"type": "text", "text": prompt_txt}]
-    if first_url:
-        content.append({"type": "image_url", "url": first_url, "role": "reference_image"})
-    for ru in ref_urls:
-        content.append({"type": "image_url", "url": ru, "role": "reference_image"})
-    if struct_url:
-        content.append({"type": "video_url", "url": struct_url, "role": "reference_video"})
-    return {
+    # Official MiniMax H3 V2 Video Generation API (`/v2/video_generation`)
+    payload = {
         "model": model,
-        "resolution": resolution,
-        "duration": duration,
-        "ratio": ratio,
-        "content": content,
+        "prompt": prompt_txt,
+        "aspect_ratio": ratio,
+        "resolution": resolution.lower(),
+        "duration": max(4, min(15, duration)),
     }
+    if imgs:
+        payload["reference_images"] = imgs[:9]
+    if struct_url:
+        payload["reference_videos"] = [struct_url]
+    return payload
 
 
 def build_seedance_25_payload(
@@ -519,7 +518,9 @@ def render_via_api(
                 api_key = os.environ.get("MINIMAX_API_KEY")
                 if not api_key:
                     raise RuntimeError("`h3-api` requires `MINIMAX_API_KEY` (or `FAL_KEY` for fal.ai).")
-                base = cfg.get("api", "minimax_base_url", "https://api.minimax.io/v1").rstrip("/")
+                base = cfg.get("api", "minimax_base_url", "https://api.minimax.io/v2").rstrip("/")
+                if base.endswith("/v1") and "minimax" in base.lower():
+                    base = base[:-3] + "/v2"
                 model = cfg.get("api", "minimax_video_model", "MiniMax-H3")
                 payload = build_minimax_h3_api_payload(
                     free_caption=free_caption, struct_url=struct_url, first_url=first_url,
@@ -528,14 +529,20 @@ def render_via_api(
                 headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
                 r = requests.post(f"{base}/video_generation", headers=headers, json=payload, timeout=120)
                 r.raise_for_status()
-                task_id = r.json().get("task_id")
+                body = r.json()
+                task_id = body.get("task_id") or (body.get("task") or {}).get("id")
                 if not task_id:
                     raise RuntimeError(f"[h3-api] Missing task_id: {r.text[:600]}")
                 vid_url = _poll_json(
-                    f"{base}/files/retrieve_video_result?task_id={task_id}",
+                    f"{base}/query/video_generation/{task_id}",
                     headers=headers,
-                    status_getter=lambda d: d.get("status"),
-                    url_getter=lambda d: (d.get("content") or {}).get("url") or d.get("video_url"),
+                    status_getter=lambda d: (d.get("task") or {}).get("status") or d.get("status"),
+                    url_getter=lambda d: (
+                        ((d.get("task") or {}).get("content") or {}).get("url")
+                        or (d.get("content") or {}).get("url")
+                        or (d.get("file") or {}).get("download_url")
+                        or d.get("video_url")
+                    ),
                     label="h3-api",
                 )
                 _download_file(vid_url, raw_mp4)

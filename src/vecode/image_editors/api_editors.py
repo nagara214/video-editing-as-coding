@@ -172,6 +172,8 @@ def run_api_image_editor(
         if not api_key:
             raise RuntimeError("`h3-image-api` requires `MINIMAX_API_KEY`.")
         base = cfg.get("api", "minimax_base_url", "https://api.minimax.io/v1").rstrip("/")
+        if base.endswith("/v2") and "minimax" in base.lower():
+            base = base[:-3] + "/v1"
         model = cfg.get("api", "minimax_image_model", "minimax-h3-image")
         urls = [upload_media_asset(p, cfg) for p in all_imgs]
         payload = build_minimax_h3_image_api_payload(

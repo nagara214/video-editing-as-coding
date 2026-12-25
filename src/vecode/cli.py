@@ -88,6 +88,7 @@ def _cmd_edit(args: argparse.Namespace) -> int:
                 model=args.model or "deepseek-v4.1-flash-1214",
                 mave_target=float(cfg.get("defaults", "mave_target_sec", 900.0)),
                 mave_limit=float(cfg.get("defaults", "mave_limit_sec", 1800.0)),
+                force=args.force,
                 cfg=cfg,
             )
         else:
@@ -98,6 +99,7 @@ def _cmd_edit(args: argparse.Namespace) -> int:
                 model=args.model,
                 reasoning_effort=args.reasoning_effort,
                 custom_agent_cmd=args.agent_cmd,
+                force=args.force,
                 cfg=cfg,
             )
         scene_blend = rdir / "scene.blend"
@@ -148,8 +150,7 @@ def _cmd_batch(args: argparse.Namespace) -> int:
     if args.cases:
         want = set(args.cases)
         items = [x for x in items if x["case_id"] in want]
-    else:
-        items = [x for i, x in enumerate(items) if i % args.world_size == args.rank]
+    items = [x for i, x in enumerate(items) if i % args.world_size == args.rank]
 
     mave_root = Path(args.mave_root)
     edit_root = Path(args.edit_root)
@@ -198,11 +199,22 @@ def _cmd_batch(args: argparse.Namespace) -> int:
             print(f"[ERROR] {cid}: {e}", flush=True)
             fail += 1
     print(f"=== [batch] DONE ok={ok} fail={fail} skip={skip} ===", flush=True)
-    return 0 if fail == 0 else 1
+    if fail > 0 or (len(items) > 0 and ok == 0 and skip == len(items)):
+        return 1
+    return 0
 
 
-def build_parser() -> argparse.ArgumentParser:
-    cfg = load_config()
+def _extract_config_arg(raw: list[str]) -> str:
+    for i, tok in enumerate(raw):
+        if tok == "--config" and i + 1 < len(raw):
+            return raw[i + 1]
+        if tok.startswith("--config="):
+            return tok.split("=", 1)[1]
+    return ""
+
+
+def build_parser(config_path: str | None = None) -> argparse.ArgumentParser:
+    cfg = load_config(config_path or None)
     p = argparse.ArgumentParser(
         prog="vecode",
         description="Video Editing is a Coding Problem — CLI, Agent Harness & Multi-Backend Toolkit.",
@@ -219,12 +231,24 @@ def build_parser() -> argparse.ArgumentParser:
     ed.add_argument("--case-id", default="")
     ed.add_argument("--blend", default="", help="Skip Phase 1 by supplying an existing scene.blend")
     ed.add_argument("--from-run", default="", help="Multi-turn edit: continue directly from a previous run's edited_scene.blend")
-    ed.add_argument("--recon-backend", default="auto", choices=("auto", "mave", "agent-direct"))
+    ed.add_argument(
+        "--recon-backend",
+        default=cfg.get("defaults", "recon_backend") if cfg.has_override("defaults", "recon_backend") else "auto",
+        choices=("auto", "mave", "agent-direct"),
+    )
     ed.add_argument("--agent", default=cfg.get("defaults", "agent", "auto"), choices=("auto",) + AGENT_DRIVERS)
     ed.add_argument("--model", default=cfg.get("defaults", "agent_model", ""), help="Optional model override (empty uses the selected agent's own default model)")
     ed.add_argument("--reasoning-effort", default=cfg.get("defaults", "reasoning_effort", "high"))
-    ed.add_argument("--renderer", default="auto", choices=("auto",) + VIDEO_BACKENDS)
-    ed.add_argument("--image-backend", default="auto", choices=("auto",) + IMAGE_BACKENDS)
+    ed.add_argument(
+        "--renderer",
+        default=cfg.get("defaults", "renderer") if cfg.has_override("defaults", "renderer") else "auto",
+        choices=("auto",) + VIDEO_BACKENDS,
+    )
+    ed.add_argument(
+        "--image-backend",
+        default=cfg.get("defaults", "image_backend") if cfg.has_override("defaults", "image_backend") else "auto",
+        choices=("auto",) + IMAGE_BACKENDS,
+    )
     ed.add_argument("--ref", action="append", default=[], help="Optional reference image(s) (repeatable)")
     ed.add_argument("--inner-only", action="store_true", help="Run cheap 3D + first-frame inner loop only (skip video rendering)")
     ed.add_argument("--max-renders", type=int, default=int(cfg.get("defaults", "max_renders", 2)))
@@ -245,10 +269,11 @@ def build_parser() -> argparse.ArgumentParser:
     rc = sub.add_parser("recon", help="Phase 1: lift a source video into an editable 3D scene.blend.")
     rc.add_argument("video")
     rc.add_argument("--out-dir", required=True)
-    rc.add_argument("--backend", default=cfg.get("defaults", "recon_backend", "mave"), choices=("mave", "agent-direct"))
+    rc.add_argument("--backend", default=cfg.get("defaults", "recon_backend", "mave"), choices=("auto", "mave", "agent-direct"))
     rc.add_argument("--agent", default=cfg.get("defaults", "agent", "auto"), choices=("auto",) + AGENT_DRIVERS)
     rc.add_argument("--model", default=cfg.get("defaults", "agent_model", ""))
     rc.add_argument("--gpu", default="0")
+    rc.add_argument("--force", action="store_true")
 
     # 3. inspect
     ins = sub.add_parser("inspect", help="Inspect a .blend file -> scene_info.json.")
@@ -297,18 +322,22 @@ def build_parser() -> argparse.ArgumentParser:
     bt.add_argument("--vid-720p-dir", required=True)
     bt.add_argument("--agent", default="codex" if cfg.get("defaults", "agent", "auto") == "auto" else cfg.get("defaults", "agent", "codex"), choices=AGENT_DRIVERS)
     bt.add_argument("--model", default=cfg.get("defaults", "agent_model", "") or "deepseek-v4.1-flash-1214")
-    bt.add_argument("--reasoning-effort", default="high")
+    bt.add_argument("--reasoning-effort", default=cfg.get("defaults", "reasoning_effort", "high"))
     bt.add_argument("--renderer", default=cfg.get("defaults", "renderer", "h3"), choices=VIDEO_BACKENDS)
-    bt.add_argument("--image-backend", default="minimax-h3-image", choices=IMAGE_BACKENDS)
-    bt.add_argument("--max-renders", type=int, default=2)
-    bt.add_argument("--max-image-edits", type=int, default=3)
-    bt.add_argument("--default-structure-until", type=float, default=0.5)
-    bt.add_argument("--steps", type=int, default=30)
-    bt.add_argument("--sp-size", type=int, default=1)
+    bt.add_argument(
+        "--image-backend",
+        default=cfg.get("defaults", "image_backend") if cfg.has_override("defaults", "image_backend") else "minimax-h3-image",
+        choices=IMAGE_BACKENDS,
+    )
+    bt.add_argument("--max-renders", type=int, default=int(cfg.get("defaults", "max_renders", 2)))
+    bt.add_argument("--max-image-edits", type=int, default=int(cfg.get("defaults", "max_image_edits", 3)))
+    bt.add_argument("--default-structure-until", type=float, default=float(cfg.get("defaults", "default_structure_until", 0.5)))
+    bt.add_argument("--steps", type=int, default=int(cfg.get("defaults", "render_steps", 30)))
+    bt.add_argument("--sp-size", type=int, default=int(cfg.get("defaults", "sp_size", 1)))
     bt.add_argument("--gpu", default="0")
     bt.add_argument("--hide-target-prompt", action="store_true")
-    bt.add_argument("--keep-audio", action="store_true")
-    bt.add_argument("--native-audio", action="store_true")
+    bt.add_argument("--keep-audio", action="store_true", default=bool(cfg.get("defaults", "keep_audio", False)))
+    bt.add_argument("--native-audio", action="store_true", default=bool(cfg.get("defaults", "native_audio", False)))
     bt.add_argument("--timeout", type=int, default=8400)
     bt.add_argument("--force", action="store_true")
 
@@ -348,21 +377,28 @@ def main(argv: list[str] | None = None) -> None:
             render_video_main(rest[1:])
         return
 
-    parser = build_parser()
+    cfg_arg = _extract_config_arg(raw)
+    parser = build_parser(cfg_arg or None)
     args = parser.parse_args(raw)
-    cfg = load_config(args.config)
+    cfg = load_config(args.config or cfg_arg or None)
+    if cfg.config_file:
+        os.environ["VECODE_CONFIG"] = str(cfg.config_file)
 
     if args.command == "edit":
         sys.exit(_cmd_edit(args))
     if args.command == "recon":
         resolved_agent, _ = resolve_agent_backend(args.agent)
-        if args.backend == "mave":
+        recon_backend = args.backend
+        if recon_backend == "auto":
+            recon_backend = resolve_runtime_plan(recon_backend="auto", cfg=cfg).recon_backend
+        if recon_backend == "mave":
             out = reconstruct_single_with_mave(
                 source_video=Path(args.video).resolve(),
                 out_dir=Path(args.out_dir).resolve(),
                 gpu=args.gpu,
                 harness=resolved_agent,
                 model=args.model or "deepseek-v4.1-flash-1214",
+                force=args.force,
                 cfg=cfg,
             )
         else:
@@ -371,6 +407,7 @@ def main(argv: list[str] | None = None) -> None:
                 out_dir=Path(args.out_dir).resolve(),
                 agent=resolved_agent,
                 model=args.model,
+                force=args.force,
                 cfg=cfg,
             )
         print(f"RECON_OK: {out}")

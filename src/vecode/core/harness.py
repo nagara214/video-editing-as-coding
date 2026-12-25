@@ -65,8 +65,22 @@ def run_edit_case(
     render_case_dir.mkdir(parents=True, exist_ok=True)
     (work_dir / "renders").mkdir(exist_ok=True)
 
+    if force:
+        for stale in (
+            work_dir / "edited_whitemodel.mp4",
+            work_dir / "edited_scene.blend",
+            work_dir / "edited_first.png",
+            work_dir / "edited_blockout_f0.png",
+            work_dir / "edited_depth.mp4",
+            work_dir / "edit_result.json",
+            work_dir / ".render_video_calls.json",
+            work_dir / ".edit_first_frame_calls.count",
+            work_dir / "renders" / "final_post.mp4",
+        ):
+            stale.unlink(missing_ok=True)
+
     # Normalize source video & copy/render base IR files into workspace
-    vid_720p = ensure_720p(source_video, work_dir / "source_720p.mp4", cfg=cfg)
+    vid_720p = ensure_720p(source_video, work_dir / "source_720p.mp4", force=force, cfg=cfg)
     if not (work_dir / "scene.blend").is_file() or force:
         shutil.copy2(scene_blend, work_dir / "scene.blend")
 
@@ -87,8 +101,8 @@ def run_edit_case(
         extract_first_frame(vid_720p, work_dir / "orig_first.png", cfg=cfg)
     if not (work_dir / "orig_blockout_f0.png").is_file() or force:
         extract_first_frame(work_dir / "orig_whitemodel.mp4", work_dir / "orig_blockout_f0.png", cfg=cfg)
-    make_single_sheet(vid_720p, work_dir / "orig_sheet.png", cfg=cfg)
-    make_single_sheet(work_dir / "orig_whitemodel.mp4", work_dir / "orig_blockout_sheet.png", cfg=cfg)
+    make_single_sheet(vid_720p, work_dir / "orig_sheet.png", overwrite=force, cfg=cfg)
+    make_single_sheet(work_dir / "orig_whitemodel.mp4", work_dir / "orig_blockout_sheet.png", overwrite=force, cfg=cfg)
 
     info = probe_video(vid_720p, cfg)
     if not (work_dir / "scene_info.json").is_file() or force:
@@ -171,6 +185,8 @@ def run_edit_case(
     env["VECODE_IMAGE_BACKEND"] = image_backend
     env["VECODE_KEEP_AUDIO"] = "1" if keep_audio else "0"
     env["VECODE_NATIVE_AUDIO"] = "1" if native_audio else "0"
+    if cfg.config_file:
+        env["VECODE_CONFIG"] = str(cfg.config_file)
     if custom_render_cmd:
         env["VECODE_RENDER_CMD"] = custom_render_cmd
     if custom_image_cmd:
@@ -206,8 +222,14 @@ def run_edit_case(
 
     if is_export_only:
         wm_out = work_dir / "edited_whitemodel.mp4"
-        if not wm_out.is_file():
-            raise RuntimeError(f"[v1][{renderer}] {cid} did not produce edited_whitemodel.mp4; see {log_path}")
+        if rc != 0 or timed_out:
+            raise RuntimeError(
+                f"[v1][{renderer}] {cid} agent failed (rc={rc}, timed_out={timed_out}); see {log_path}"
+            )
+        if not wm_out.is_file() or wm_out.stat().st_size <= 10_000:
+            raise RuntimeError(
+                f"[v1][{renderer}] {cid} did not produce a valid non-empty edited_whitemodel.mp4; see {log_path}"
+            )
         if wm_out.resolve() != final_out.resolve():
             shutil.copy2(wm_out, final_out)
         chosen = wm_out
@@ -234,7 +256,14 @@ def run_edit_case(
                     break
 
         used_fallback_render = False
-        if chosen is None and (work_dir / "edited_whitemodel.mp4").is_file() and ((work_dir / "caption.json").is_file() or "free_caption" in ed_data):
+        wm_cand = work_dir / "edited_whitemodel.mp4"
+        if (
+            chosen is None
+            and (rc == 0 or timed_out)
+            and wm_cand.is_file()
+            and wm_cand.stat().st_size > 10_000
+            and ((work_dir / "caption.json").is_file() or "free_caption" in ed_data)
+        ):
             cap_p = work_dir / "caption.json"
             if not cap_p.is_file():
                 cap_p.write_text(json.dumps(ed_data["free_caption"], indent=2, ensure_ascii=False), encoding="utf-8")
@@ -352,13 +381,16 @@ def render_last_run(
         if "free_caption" in ed:
             cap_p.write_text(json.dumps(ed["free_caption"], indent=2, ensure_ascii=False), encoding="utf-8")
 
-    raw_backend = renderer or meta.get("renderer") or ""
-    if not raw_backend or raw_backend in ("auto", "export-pack"):
-        from vecode.preflight import resolve_runtime_plan
-
-        backend = resolve_runtime_plan(renderer="auto", has_existing_blend=True, cfg=cfg).renderer
+    if renderer and renderer != "auto":
+        backend = renderer
     else:
-        backend = raw_backend
+        meta_renderer = meta.get("renderer") or ""
+        if not meta_renderer or meta_renderer in ("auto", "export-pack"):
+            from vecode.preflight import resolve_runtime_plan
+
+            backend = resolve_runtime_plan(renderer="auto", has_existing_blend=True, cfg=cfg).renderer
+        else:
+            backend = meta_renderer
     u = structure_until if structure_until is not None else (
         float(meta.get("default_structure_until", 0.5)) if backend in ("solar", "solar-4step") else 1.0
     )
@@ -399,7 +431,9 @@ def render_last_run(
         cfg=cfg,
     )
     if resp.get("ok"):
-        shutil.copy2(resp["mp4_path"], run_dir / "final.mp4")
+        mp4_p = resp.get("mp4_path")
+        if mp4_p and Path(mp4_p).is_file():
+            shutil.copy2(mp4_p, run_dir / "final.mp4")
         try:
             from vecode.report import generate_report
 

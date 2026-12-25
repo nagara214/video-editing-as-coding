@@ -60,7 +60,7 @@ api:
 
   # MiniMax Hailuo H3 Video & H3-Image API (MINIMAX_API_KEY or FAL_KEY)
   minimax_provider: "auto"           # auto | official | fal
-  minimax_base_url: "https://api.minimax.io/v1"
+  minimax_base_url: "https://api.minimax.io/v2"
   minimax_video_model: "MiniMax-H3"  # MiniMax-H3 | MiniMax-H3-Highspeed | minimax/h3/reference-to-video (fal)
   minimax_image_model: "minimax-h3-image"
 

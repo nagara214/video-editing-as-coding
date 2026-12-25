@@ -16,7 +16,7 @@
 | **`h3`** *(本地推荐默认)* | 本地 GPU | 原生 `MiniMax-H3 Ref2VA`（30 steps） | `MINIMAX_H3_DIR` | 综合画质最佳；支持多卡 TP 2/4/8（`--sp-size`）与单卡流式 offload |
 | **`solar`** | 本地 GPU | 未蒸馏 30-step `SolarRenderer`（`control_lora`） | `MINIMAX_H3_DIR`, `SOLAR_ROOT`, `SOLAR_CONTROL_LORA` | 3D 几何 / 精确运镜 / 刚体物理控制最严；支持连续 `--structure-until u ∈ [0, 1]` 与 SP 2/4/8 |
 | **`solar-4step`** | 本地 GPU | 4-step 蒸馏 `SolarRenderer` | 同上 + `SOLAR_DMD_LORA` | 本地快速预览 |
-| **`h3-api`** | 云端 API | MiniMax 海螺 H3 / H3-Highspeed / fal.ai | `MINIMAX_API_KEY` 或 `FAL_KEY` | 官方 `/v1/video_generation` 或 `minimax/h3/reference-to-video`；支持原生音频 |
+| **`h3-api`** | 云端 API | MiniMax 海螺 H3 / H3-Highspeed / fal.ai | `MINIMAX_API_KEY` 或 `FAL_KEY` | 官方 `/v2/video_generation` 或 `minimax/h3/reference-to-video`；支持原生音频 |
 | **`happywan-api`** | 云端 API | **阿里 HappyWan**（`happywan` / `happywan-prime`） | `DASHSCOPE_API_KEY` | 2026 年 12 月旗舰；单次 2–45s，支持最多 50 图 + 10 视频参考与原生音频 |
 | **`magi2-api`** | 云端 API | **Sand.ai MAGI-2**（`magi-2`，480B MoE） | `MAGI_API_KEY` / `WAVESPEED_API_KEY` 或 `FAL_KEY` | 支持最多 20 路多模态参考，4–30s 1080p，原生音频 |
 | **`seedance-api`** | 云端 API | **字节 Seedance 2.5**（`doubao-seedance-2-5-260628`） | `ARK_API_KEY`（或 `SEEDANCE_API_KEY`） | 火山方舟 / BytePlus R2V；支持最多 30 图 + 10 视频，4–30s，原生音频 |
