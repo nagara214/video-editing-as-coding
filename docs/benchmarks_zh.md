@@ -11,7 +11,7 @@
 [MAVE](https://arxiv.org/abs/2611.22464) 是一个开源的「视频 → Blender 3D 白模」自动重建管线，结合了 3D 感知模型（相机位姿追踪、深度估计、人体/物体 3D 追踪）与 Agent 自动 Blender 场景组装。
 
 - **通常不需要安装 MAVE**：如果你使用的是 3D 空间建模能力较强的多模态 Agent（如 **`GPT-6.3 Astra`**、Claude Opus、Gemini Pro），直接由 Agent 观察源视频抽帧并编写 Blender 代码建粗白模（`--recon-backend agent-direct` 或 Skill 模式）速度更快、无需额外感知 GPU，且场景结构更干净聚焦。
-- **建议安装 MAVE**：当你使用的是 **3D 建模能力较弱的 Agent**（如 **`DeepSeek-V4.1-Flash`**）、需要处理复杂真实长运镜素材，或批量复现论文的 4 个 Benchmark 时，建议安装 MAVE。
+- **建议安装 MAVE**：当你使用的是 **3D 建模能力较弱的 Agent**、需要处理复杂真实长运镜素材，或批量复现论文的 4 个 Benchmark 时，建议安装 MAVE。
 
 ### 安装步骤
 1. 将 MAVE 官方仓库克隆至 `third_party/MAVE`（或通过环境变量指定 `MAVE_ROOT=/path/to/MAVE/code/pipeline`）。
