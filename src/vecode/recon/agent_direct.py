@@ -23,7 +23,7 @@ AGENT_RECON_PROMPT = """You are a 3D Scene Lifting Agent creating a clean, edita
 
 ## Goal
 1. Inspect `recon_first.png` and `recon_sheet.png` carefully.
-2. Write `build_scene.py` and run `{blender_bin} --background --python build_scene.py` to construct a clean, coarse-to-medium untextured neutral-grey white-model scene matching:
+2. Write `build_scene.py` and run `{blender_bin} --background --python-exit-code 1 --python build_scene.py` to construct a clean, coarse-to-medium untextured neutral-grey white-model scene matching:
    - Exact frame range (`1..{nb_frames}`), FPS (`{fps:.2f}`), and resolution (`{width}x{height}`).
    - Active camera pose, focal length, and camera trajectory across the video.
    - Ground/supporting surfaces and every prominent subject/object with approximate 3D scale, proportions, and keyframed motion.

@@ -66,28 +66,50 @@ On the **exact same `MiniMax-H3` video backbone**, pairing `vecode` with **`Deep
 
 ## 🚀 Quick Start
 
-```bash
-git clone --single-branch https://github.com/nagara214/video-editing-as-coding.git
-cd video-editing-as-coding
-pip install -e ".[vision,api]"   # add `,local` for local PyTorch/diffusers GPU inference
-vecode doctor                    # checks Blender, ffmpeg, GPUs, agents, weights & API keys
-```
+### 💬 Option A — Inside Your Coding Agent *(Recommended — 1-Line Plugin Install)*
 
-### 💬 Option A — Inside Your Coding Agent *(Recommended)*
+Install the bundled **Skill + zero-dependency stdio MCP** (`inspect_scene`, `render_whitemodel`, `edit_first_frame`, `render_video`, `export_pack`, `build_report`) in one line:
 
-Install the universal Skill into your agent (or simply open this repo in your agent):
 ```bash
+# Claude Code
+claude plugin marketplace add https://github.com/nagara214/video-editing-as-coding.git && claude plugin install vecode@vecode
+
+# OpenAI Codex
+codex plugin marketplace add https://github.com/nagara214/video-editing-as-coding.git && codex plugin add vecode@vecode
+
+# Google Antigravity
+agy plugin install https://github.com/nagara214/video-editing-as-coding.git
+
+# Google Gemini CLI
+gemini extensions install https://github.com/nagara214/video-editing-as-coding
+
+# Universal Skill (DSH / DeepSeek, ZCode, OpenCode, Cursor, Qwen Code, Kimi, etc.)
 npx skills add nagara214/video-editing-as-coding
-# Or symlink manually:
-# ln -s "$PWD/skills/video-editing-as-coding" ~/.claude/skills/video-editing-as-coding
-# ln -s "$PWD/skills/video-editing-as-coding" ~/.codex/skills/video-editing-as-coding
-# ln -s "$PWD/skills/video-editing-as-coding" ~/.gemini/config/skills/video-editing-as-coding
 ```
 
-*(Optional)* **Using an MCP client (Claude Desktop, Cursor, Antigravity, etc.)?** Register `vecode-mcp` so your agent gets typed native tools (`inspect_scene`, `render_whitemodel`, `edit_first_frame`, `render_video`, `export_pack`, `build_report`) instead of constructing raw shell commands — also works in GUI clients without terminal access:
-```json
-{ "mcpServers": { "video-editing-as-coding": { "command": "vecode-mcp" } } }
+> [!NOTE]
+> Opening a cloned copy of this repo directly in **DSH (DeepSeek)**, **OpenCode**, **Cursor**, **ZCode**, **Codex**, or **Claude Code** also auto-discovers `.agents/skills/video-editing-as-coding` and `.mcp.json` with zero manual setup.
+
+<details>
+<summary>Manual Skill symlinks (DSH / OpenCode / ZCode / Cursor) &amp; standalone MCP config</summary>
+
+```bash
+# After `git clone --single-branch https://github.com/nagara214/video-editing-as-coding.git && cd video-editing-as-coding`
+ln -s "$PWD/skills/video-editing-as-coding" ~/.dsh/skills/video-editing-as-coding            # DSH (DeepSeek)
+ln -s "$PWD/skills/video-editing-as-coding" ~/.config/opencode/skills/video-editing-as-coding # OpenCode
+ln -s "$PWD/skills/video-editing-as-coding" ~/.agents/skills/video-editing-as-coding          # ZCode / Cursor / Qwen / Kimi
+ln -s "$PWD/skills/video-editing-as-coding" ~/.claude/skills/video-editing-as-coding          # Claude Code
+ln -s "$PWD/skills/video-editing-as-coding" ~/.codex/skills/video-editing-as-coding           # Codex
+ln -s "$PWD/skills/video-editing-as-coding" ~/.gemini/config/skills/video-editing-as-coding   # Antigravity
 ```
+
+For any MCP client (Claude Desktop, Cursor, DSH, ZCode, OpenCode, Antigravity):
+```json
+{ "mcpServers": { "vecode": { "command": "python3", "args": ["/path/to/video-editing-as-coding/scripts/plugin_mcp_launcher.py"] } } }
+```
+*(Or `"command": "vecode-mcp"` after `pip install -e ".[vision,api]"`.)*
+
+</details>
 
 Then chat naturally with your agent:
 > *"Edit `demo.mp4`: replace the man with Steve, turn the scene into Minecraft style, and orbit the camera 260° overhead in reverse."*
@@ -95,12 +117,17 @@ Then chat naturally with your agent:
 ### 💻 Option B — Headless CLI (`vecode edit`)
 
 ```bash
+git clone --single-branch https://github.com/nagara214/video-editing-as-coding.git
+cd video-editing-as-coding
+pip install -e ".[vision,api]"   # add `,local` for local PyTorch/diffusers GPU inference
+vecode doctor                    # checks Blender, ffmpeg, GPUs, agents, weights & API keys
+
 # 1. Auto-detect installed coding agent & backends (1-Key cloud, local H3, or zero-API export_pack/)
 vecode edit input.mp4 "Orbit the camera 180 degrees around the subject"
 
 # 2. Explicit agent + zero-GPU cloud stack + native audio + character reference
 vecode edit input.mp4 "Replace the actor with the Spider-Man suit from the reference" \
-  --agent zcode --renderer happywan-api --image-backend native --ref spidey.png --native-audio
+  --agent dsh --renderer happywan-api --image-backend auto --ref spidey.png --native-audio
 
 # 3. Cheap CPU inner-loop preview -> inspect report.html -> render final video later
 vecode edit input.mp4 "Make the cup slide off the table" --blend scene.blend --inner-only --out-dir runs/cup

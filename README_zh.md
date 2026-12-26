@@ -66,28 +66,50 @@ https://github.com/user-attachments/assets/32be87e6-7b69-4432-9a3d-a8649077c32c
 
 ## 🚀 快速上手
 
-```bash
-git clone --single-branch https://github.com/nagara214/video-editing-as-coding.git
-cd video-editing-as-coding
-pip install -e ".[vision,api]"   # 如需本地 GPU PyTorch/diffusers 推理请追加 `,local`
-vecode doctor                    # 一键检测 Blender、ffmpeg、GPU、Agent、本地权重与 API Key
-```
+### 💬 方式 A：装进你的 Coding Agent *(日常交互推荐 — 一行命令装齐 Skill + MCP)*
 
-### 💬 方式 A：装进你的 Coding Agent *(日常交互推荐)*
+一行原生命令即可打包安装 **Skill + 零第三方依赖 stdio MCP**（含 `inspect_scene`、`render_whitemodel`、`edit_first_frame`、`render_video`、`export_pack`、`build_report`）：
 
-安装通用 Skill 到你常用的 Agent（或直接用 Agent 打开本仓库）：
 ```bash
+# Claude Code
+claude plugin marketplace add https://github.com/nagara214/video-editing-as-coding.git && claude plugin install vecode@vecode
+
+# OpenAI Codex
+codex plugin marketplace add https://github.com/nagara214/video-editing-as-coding.git && codex plugin add vecode@vecode
+
+# Google Antigravity
+agy plugin install https://github.com/nagara214/video-editing-as-coding.git
+
+# Google Gemini CLI
+gemini extensions install https://github.com/nagara214/video-editing-as-coding
+
+# 通用 Skill 一键安装（DSH / DeepSeek、ZCode、OpenCode、Cursor、Qwen Code、Kimi 等）
 npx skills add nagara214/video-editing-as-coding
-# 或手动软链到对应目录：
-# ln -s "$PWD/skills/video-editing-as-coding" ~/.claude/skills/video-editing-as-coding
-# ln -s "$PWD/skills/video-editing-as-coding" ~/.codex/skills/video-editing-as-coding
-# ln -s "$PWD/skills/video-editing-as-coding" ~/.gemini/config/skills/video-editing-as-coding
 ```
 
-*（可选）* **如果使用支持 MCP 的客户端（Claude Desktop、Cursor、Antigravity 等）**：注册 `vecode-mcp` 后，Agent 可直接以结构化工具调用 `inspect_scene`、`render_whitemodel`、`edit_first_frame`、`render_video`、`export_pack` 和 `build_report`，免去手拼命令行参数，也能在没有终端权限的桌面端 Agent 中直接使用：
-```json
-{ "mcpServers": { "video-editing-as-coding": { "command": "vecode-mcp" } } }
+> [!NOTE]
+> 直接用 **DSH（DeepSeek）**、**OpenCode**、**Cursor**、**ZCode**、**Codex** 或 **Claude Code** 打开克隆后的本仓库目录，也会自动识别 `.agents/skills/video-editing-as-coding` 与 `.mcp.json`，免手动配置。
+
+<details>
+<summary>手动软链 Skill（DSH / OpenCode / ZCode / Cursor 等）与独立 MCP 配置</summary>
+
+```bash
+# 先执行：git clone --single-branch https://github.com/nagara214/video-editing-as-coding.git && cd video-editing-as-coding
+ln -s "$PWD/skills/video-editing-as-coding" ~/.dsh/skills/video-editing-as-coding              # DSH (DeepSeek)
+ln -s "$PWD/skills/video-editing-as-coding" ~/.config/opencode/skills/video-editing-as-coding # OpenCode
+ln -s "$PWD/skills/video-editing-as-coding" ~/.agents/skills/video-editing-as-coding          # ZCode / Cursor / Qwen / Kimi
+ln -s "$PWD/skills/video-editing-as-coding" ~/.claude/skills/video-editing-as-coding          # Claude Code
+ln -s "$PWD/skills/video-editing-as-coding" ~/.codex/skills/video-editing-as-coding           # Codex
+ln -s "$PWD/skills/video-editing-as-coding" ~/.gemini/config/skills/video-editing-as-coding   # Antigravity
 ```
+
+任意 MCP 客户端（Claude Desktop、Cursor、DSH、ZCode、OpenCode、Antigravity 等）：
+```json
+{ "mcpServers": { "vecode": { "command": "python3", "args": ["/path/to/video-editing-as-coding/scripts/plugin_mcp_launcher.py"] } } }
+```
+*（若已运行 `pip install -e ".[vision,api]"`，也可直接填 `"command": "vecode-mcp"`。）*
+
+</details>
 
 随后直接对话下指令即可：
 > *"帮我编辑 `demo.mp4`：把里面的男人换成 Minecraft 史蒂夫，整体改成像素风，镜头从头顶反向环绕 260°。"*
@@ -95,12 +117,17 @@ npx skills add nagara214/video-editing-as-coding
 ### 💻 方式 B：命令行无头运行（`vecode edit`）
 
 ```bash
+git clone --single-branch https://github.com/nagara214/video-editing-as-coding.git
+cd video-editing-as-coding
+pip install -e ".[vision,api]"   # 如需本地 GPU PyTorch/diffusers 推理请追加 `,local`
+vecode doctor                    # 一键检测 Blender、ffmpeg、GPU、Agent、本地权重与 API Key
+
 # 1. 自动探测本机已装的 Coding Agent 与后端（支持单 Key 全自动、本地 H3 或零 API 导出 export_pack/）
 vecode edit input.mp4 "Orbit the camera 180 degrees around the subject"
 
 # 2. 显式指定 Agent + 零 GPU 云端栈 + 参考图 + 原生音效
 vecode edit input.mp4 "Replace the actor with the Spider-Man suit from the reference" \
-  --agent zcode --renderer happywan-api --image-backend native --ref spidey.png --native-audio
+  --agent dsh --renderer happywan-api --image-backend auto --ref spidey.png --native-audio
 
 # 3. 省钱预览：先在 CPU 跑内循环 -> 打开 report.html 确认白模和首帧 -> 再一键补渲染
 vecode edit input.mp4 "Make the cup slide off the table" --blend scene.blend --inner-only --out-dir runs/cup

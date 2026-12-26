@@ -1,0 +1,15 @@
+{
+  "name": "vecode",
+  "description": "Video Editing as Coding for Claude Code: edit real videos via executable Blender 3D scene programs, decoupled first-frame editing, and neural rendering.",
+  "owner": {
+    "name": "Video Editing as Coding Authors"
+  },
+  "plugins": [
+    {
+      "name": "vecode",
+      "source": "./",
+      "description": "Turn Claude Code into a 3D-aware video editor via Blender scene code, Skill workflow, and stdio MCP tools.",
+      "category": "media"
+    }
+  ]
+}

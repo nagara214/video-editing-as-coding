@@ -43,7 +43,11 @@ Before doing heavy work, run `vecode doctor --json` (or check available binaries
    - Leave unrelated background objects untouched.
 4. **Edit `scene.blend` via Blender 4.5+ Python**:
    - Only skip editing `.blend` if every target object is already faithful *and* the edit is pure global color/style/lighting appearance.
-   - Otherwise write `apply_edit.py`, run Blender headless saving `edited_scene.blend`, and render:
+   - Otherwise write a concise `apply_edit.py` (prefer compact tuple/dict tables + loops for multi-shot camera moves `SHOTS = [...]` or repeated props `PROPS = [...]` and a shared clay material helper instead of repetitive boilerplate), run Blender headless with `--python-exit-code 1` so Python errors never exit 0 silently:
+     ```bash
+     blender --background --python-exit-code 1 scene.blend --python apply_edit.py
+     ```
+     saving `edited_scene.blend`, and render:
      ```bash
      vecode render-blend edited_scene.blend \
        --source-video source_720p.mp4 \

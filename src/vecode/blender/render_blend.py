@@ -27,7 +27,7 @@ def inspect_blend(
     log_path = out_p.with_suffix(".inspect.log")
     with open(log_path, "w", encoding="utf-8") as lf:
         subprocess.run(
-            [blender_bin, "--background", str(Path(blend_path).resolve()), "--python", str(script), "--", str(out_p)],
+            [blender_bin, "--background", "--python-exit-code", "1", str(Path(blend_path).resolve()), "--python", str(script), "--", str(out_p)],
             stdout=lf,
             stderr=subprocess.STDOUT,
             check=True,
@@ -97,7 +97,7 @@ def render_blend_to_mp4(
 
         log_path = out_mp4_p.with_suffix(".blender.log")
         cmd = [
-            blender_bin, "--background", str(Path(blend_path).resolve()),
+            blender_bin, "--background", "--python-exit-code", "1", str(Path(blend_path).resolve()),
             "--python", str(bl_script), "--", str(tmp_p),
         ]
         with open(log_path, "w", encoding="utf-8") as lf:

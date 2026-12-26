@@ -1,0 +1,17 @@
+{
+  "name": "vecode",
+  "version": "1.0.0",
+  "description": "Video Editing as Coding: edit real videos via executable Blender 3D scene programs, decoupled first-frame editing, and neural rendering.",
+  "contextFileName": "AGENTS.md",
+  "skills": [
+    "skills/video-editing-as-coding"
+  ],
+  "mcpServers": {
+    "vecode": {
+      "command": "python3",
+      "args": [
+        "${extensionPath}/scripts/plugin_mcp_launcher.py"
+      ]
+    }
+  }
+}

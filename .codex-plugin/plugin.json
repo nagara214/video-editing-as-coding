@@ -1,0 +1,28 @@
+{
+  "name": "vecode",
+  "version": "1.0.0",
+  "description": "Turn Codex into a 3D-aware video editor — edit real videos by writing Blender 3D scene code (Skill + stdio MCP).",
+  "author": {
+    "name": "Video Editing as Coding Authors"
+  },
+  "repository": "https://github.com/nagara214/video-editing-as-coding",
+  "skills": "./skills",
+  "mcpServers": "./.codex-plugin/mcp.json",
+  "interface": {
+    "displayName": "Video Editing as Coding (vecode)",
+    "shortDescription": "Edit real videos via executable Blender 3D scene programs",
+    "longDescription": "Lifts a video into a reusable Blender 3D white-model scene and decoupled first frame so Codex can perform camera orbit, compositional multi-edit, rigid-body physics, and visual self-verification via code.",
+    "developerName": "Video Editing as Coding Authors",
+    "category": "Media & Creative",
+    "capabilities": [
+      "Local",
+      "Interactive"
+    ],
+    "websiteURL": "https://nagara214.github.io/video-editing-as-coding/",
+    "defaultPrompt": [
+      "Edit demo.mp4: orbit the camera 180 degrees around the subject while keeping the background intact.",
+      "Edit demo.mp4: make the wooden block 10x heavier using Blender rigid-body physics and render a comparison report.",
+      "Inspect scene.blend and run an inner-only 3D white-model edit preview."
+    ]
+  }
+}

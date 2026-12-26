@@ -38,9 +38,9 @@ You operate in a **two-loop** workflow:
 ## Tools Available (run via bash in `{work_dir}`)
 1. **Blender 4.5 LTS** (edit 3D IR):
    ```bash
-   {blender_bin} --background scene.blend --python apply_edit.py
+   {blender_bin} --background --python-exit-code 1 scene.blend --python apply_edit.py
    ```
-   (Blender 4.5 uses slotted Actions / `obj.keyframe_insert(...)`. Keep active camera and frame range valid. For compositional multi-point instructions, handle EVERY requested sub-edit systematically via code!)
+   (Always pass `--python-exit-code 1` so Python errors fail loudly instead of exiting 0 silently. Blender 4.5 uses slotted Actions / `obj.keyframe_insert(...)`. Keep active camera and frame range valid. For compositional multi-point instructions, handle EVERY requested sub-edit systematically via code!)
 2. **Render edited `.blend` to white-model video + frame 0 PNG** (fast CPU/GPU preview):
    ```bash
    {render_blend_cmd} \\

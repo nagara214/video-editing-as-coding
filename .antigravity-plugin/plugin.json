@@ -1,0 +1,27 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "vecode",
+  "displayName": "Video Editing as Coding",
+  "version": "1.0.0",
+  "description": "Turn Antigravity into a 3D-aware video editor — edit real videos by writing Blender 3D scene code with two-loop visual verification.",
+  "author": {
+    "name": "Video Editing as Coding Authors"
+  },
+  "repository": "https://github.com/nagara214/video-editing-as-coding",
+  "skills": "./skills",
+  "license": "Apache-2.0",
+  "keywords": [
+    "video-editing",
+    "blender",
+    "3d-scene-program",
+    "coding-agent",
+    "code2video",
+    "world-model",
+    "mcp"
+  ],
+  "suggestedPrompts": [
+    "Edit demo.mp4: orbit the camera 180 degrees around the subject.",
+    "Edit demo.mp4: replace the main character with a reference image and add a 3D prop on the table.",
+    "Use vecode to build a zero-API export_pack and interactive report.html for demo.mp4."
+  ]
+}

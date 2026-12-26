@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "vecode": {
+      "command": "python3",
+      "args": [
+        "scripts/plugin_mcp_launcher.py"
+      ]
+    }
+  }
+}

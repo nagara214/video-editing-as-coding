@@ -1,0 +1,19 @@
+{
+  "name": "vecode",
+  "version": "1.0.0",
+  "description": "Turn any coding agent into a 3D-aware video editor — edit real videos by writing Blender 3D scene code (Skill + zero-dependency MCP).",
+  "author": {
+    "name": "Video Editing as Coding Authors"
+  },
+  "repository": "https://github.com/nagara214/video-editing-as-coding",
+  "license": "Apache-2.0",
+  "skills": "./skills",
+  "mcpServers": {
+    "vecode": {
+      "command": "python3",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/scripts/plugin_mcp_launcher.py"
+      ]
+    }
+  }
+}

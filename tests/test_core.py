@@ -1197,3 +1197,99 @@ def test_doctor_exit_codes_and_short_clip_duration_padding(monkeypatch, tmp_path
     media_mod.match_video_to_source(raw_long, 6.0, src, tmp_path / "out2.mp4")
     vf2 = ffmpeg_cmds[-1][ffmpeg_cmds[-1].index("-vf") + 1]
     assert "tpad=" not in vf2
+
+
+def test_multi_agent_plugin_manifests_and_zero_install_mcp_launcher():
+    """Verify native plugin manifests (Claude, Codex, Antigravity, Gemini CLI, Cursor, DSH/.agents) and stdio MCP launcher."""
+    import os
+    import subprocess
+    import sys
+
+    root = Path(__file__).resolve().parents[1]
+    manifests = [
+        root / ".claude-plugin" / "plugin.json",
+        root / ".claude-plugin" / "marketplace.json",
+        root / ".codex-plugin" / "plugin.json",
+        root / ".codex-plugin" / "mcp.json",
+        root / ".agents" / "plugins" / "marketplace.json",
+        root / ".antigravity-plugin" / "plugin.json",
+        root / "mcp_config.json",
+        root / "gemini-extension.json",
+        root / ".cursor-plugin" / "plugin.json",
+        root / ".mcp.json",
+    ]
+    for mf in manifests:
+        assert mf.is_file(), f"Missing manifest: {mf}"
+        parsed = json.loads(mf.read_text(encoding="utf-8"))
+        assert isinstance(parsed, dict) and parsed, f"Invalid JSON object in {mf}"
+
+    # Universal .agents/skills symlink resolves to canonical SKILL.md (DSH, OpenCode, ZCode, Cursor, Codex)
+    canonical_skill = (root / "skills" / "video-editing-as-coding" / "SKILL.md").resolve()
+    agents_skill = (root / ".agents" / "skills" / "video-editing-as-coding" / "SKILL.md").resolve()
+    assert canonical_skill.is_file()
+    assert agents_skill == canonical_skill
+
+    # Zero-install MCP launcher works via stdlib fallback even when `vecode-mcp` is NOT on PATH
+    launcher = root / "scripts" / "plugin_mcp_launcher.py"
+    assert launcher.is_file()
+    reqs = (
+        json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}) + "\n"
+        + json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}) + "\n"
+    )
+    for force_flag in ("0", "1"):
+        clean_env = {
+            "PATH": "/usr/bin:/bin",
+            "HOME": os.environ.get("HOME", ""),
+            "VECODE_MCP_FORCE_STDLIB": force_flag,
+        }
+        proc = subprocess.run(
+            [sys.executable, str(launcher)],
+            input=reqs,
+            text=True,
+            capture_output=True,
+            env=clean_env,
+            timeout=15,
+        )
+        assert proc.returncode == 0, f"launcher (force_stdlib={force_flag}) failed: stderr={proc.stderr}"
+        lines = [ln for ln in proc.stdout.splitlines() if ln.strip()]
+        assert len(lines) == 2, f"Expected 2 pure JSON-RPC lines, got: {lines}"
+        init_resp = json.loads(lines[0])
+        list_resp = json.loads(lines[1])
+        assert init_resp["result"]["serverInfo"]["name"] == "vecode-mcp"
+        tool_names = {t["name"] for t in list_resp["result"]["tools"]}
+        assert {"inspect_scene", "render_whitemodel", "edit_first_frame", "render_video", "export_pack", "build_report"} <= tool_names
+
+
+def test_blender_invocations_pass_python_exit_code_1(monkeypatch, tmp_path: Path):
+    """Ensure Blender calls always pass `--python-exit-code 1` so Python errors fail loudly."""
+    import vecode.blender.render_blend as rb_mod
+    from vecode.core.prompt import build_edit_prompt
+    from vecode.recon.agent_direct import AGENT_RECON_PROMPT
+
+    cmds: list[list[str]] = []
+
+    def _fake_run(cmd, **kw):
+        cmds.append(list(cmd))
+
+    monkeypatch.setattr(rb_mod.subprocess, "run", _fake_run)
+    blend = tmp_path / "s.blend"
+    blend.write_bytes(b"BLENDER")
+    rb_mod.inspect_blend(blend, tmp_path / "info.json")
+    assert "--python-exit-code" in cmds[-1]
+    assert cmds[-1][cmds[-1].index("--python-exit-code") + 1] == "1"
+
+    prompt_txt = build_edit_prompt(
+        case_id="t",
+        edit_prompt="Orbit",
+        work_dir=str(tmp_path),
+        source_video=str(tmp_path / "src.mp4"),
+        video_info={"width": 1280, "height": 720, "nb_frames": 24, "duration": 1.0, "r_frame_rate": "24/1"},
+        blender_bin="blender",
+        render_blend_cmd="vecode render-blend",
+        edit_first_cmd="vecode edit-frame",
+        render_video_cmd="vecode render-video",
+    )
+    assert "--python-exit-code 1" in prompt_txt
+    assert "--python-exit-code 1" in AGENT_RECON_PROMPT
+    skill_txt = (Path(__file__).resolve().parents[1] / "skills" / "video-editing-as-coding" / "SKILL.md").read_text(encoding="utf-8")
+    assert "--python-exit-code 1" in skill_txt

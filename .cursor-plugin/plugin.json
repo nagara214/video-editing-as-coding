@@ -1,0 +1,12 @@
+{
+  "name": "vecode",
+  "version": "1.0.0",
+  "description": "Turn Cursor into a 3D-aware video editor — edit real videos by writing Blender 3D scene code (Skill + stdio MCP).",
+  "author": {
+    "name": "Video Editing as Coding Authors"
+  },
+  "repository": "https://github.com/nagara214/video-editing-as-coding",
+  "license": "Apache-2.0",
+  "skills": "./skills",
+  "mcpServers": "./.mcp.json"
+}
