@@ -18,7 +18,7 @@ Before doing heavy work, run `vecode doctor --json` (or check available binaries
 - **Blender + ffmpeg**: required locally. If missing, tell the user how to install them immediately.
 - **3D Scene Lifting (Phase 1)**:
   - If the user passed a `.blend` or `--from-run`, reuse it.
-  - If you are a strong frontier multimodal agent (e.g., GPT-6.3 Astra, Claude Opus, Gemini Pro), or if MAVE is not installed, tell the user explicitly you will build a clean task-focused coarse white-model `scene.blend` directly from extracted frames (mentioning that MAVE is optional for automated 3D tracking on complex scenes).
+  - If MAVE is not installed, tell the user explicitly you will build a coarse white-model `scene.blend` directly from extracted frames (`agent-direct`), and mention that MAVE is available when fine frame-by-frame alignment to source motion or complex camera trajectories is needed.
   - If the user explicitly asks for MAVE (`--recon-backend mave`) and MAVE is not installed, stop and report the missing MAVE installation instead of silently downgrading.
 - **First-Frame Image Editor**:
   - If your host environment already has a built-in image editing/generation tool (e.g., **Antigravity `image-generator`**, **Codex image tool**, or an installed image MCP), use it directly (`native`) — no extra image API key needed.
